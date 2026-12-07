@@ -66,6 +66,7 @@ export default function App() {
   const [strategy, setStrategy] = useState<Strategy>(starter)
   const [strategies, setStrategies] = useState<Strategy[]>([])
   const [tests, setTests] = useState<TestRecord[]>([])
+  const [sessionTestCount, setSessionTestCount] = useState(0)
   const [tickSequence, setTickSequence] = useState(sampleTicks)
   const [running, setRunning] = useState(false)
   const [runMessage, setRunMessage] = useState('Ready to test a tick sequence')
@@ -143,7 +144,7 @@ export default function App() {
   const runSimulation = async () => {
     if (running) return
     if (sessionStopped) { setRunMessage('This test session is stopped. Reset it to continue.'); return }
-    if (tests.length >= strategy.maxTestsPerSession) { setSessionStopped(true); setRunMessage('Session test limit reached. Reset the session to continue.'); return }
+    if (sessionTestCount >= strategy.maxTestsPerSession) { setSessionStopped(true); setRunMessage('Session test limit reached. Reset the session to continue.'); return }
     if (!Number.isFinite(strategy.stake) || strategy.stake <= 0 || strategy.stake > strategy.maxStake) {
       setRunMessage(`Reference stake must be between $0.10 and your ${strategy.maxStake.toFixed(2)} demo cap.`)
       return
@@ -176,6 +177,7 @@ export default function App() {
       if (error) { setRunMessage(`Test calculated, but could not save it: ${error.message}`); setRunning(false); return }
     }
     setTests(current => [record, ...current])
+    setSessionTestCount(count => count + 1)
     setRunMessage(evaluation.signal
       ? `Rule matched: ${evaluation.percent}% of directional moves were ${strategy.direction === 'rise' ? 'upward' : 'downward'}.`
       : `No signal: ${evaluation.percent}% matched; the configured threshold is ${strategy.threshold}%.`)
@@ -218,7 +220,7 @@ export default function App() {
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>YOUR STRATEGY WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Strategy command centre' : activeTab}</h1><p>Build your rules. Test sample data. Inspect what the rules actually detect.</p></div><div className="heading-actions"><span className="demo-pill"><span/> TEST ENVIRONMENT</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div></div>
           <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>Offline rule testing only</strong><span>Ricom evaluates the tick sequence entered below. It does not connect to a broker, place trades, or predict future prices.</span></div></div>
           <section className="stats-grid">
-            <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{tests.length.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'CLOUD-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
+            <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{sessionTestCount.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'CLOUD-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCHES</span><Crosshair size={17}/></div><div className="stat-value positive">{signalCount}</div><div className="stat-foot"><span className="positive-text">Matched conditions</span><span>Not winning trades</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>NO SIGNAL</span><Activity size={17}/></div><div className="stat-value">{noSignalCount}</div><div className="stat-foot"><span>Below threshold</span><span>Rule test results</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCH RATE</span><TrendingUp size={17}/></div><div className="stat-value">{signalRate}<small>%</small></div><div className="stat-foot"><span>Of tests run</span><span>Not predictive</span></div></div>
@@ -233,8 +235,8 @@ export default function App() {
               <div className="two-fields"><div className="field-group"><label>DIRECTION</label><div className="direction-toggle"><button className={strategy.direction === 'rise' ? 'selected-rise' : ''} onClick={() => updateStrategy({direction:'rise'})}><ArrowUpRight size={15}/> Rise</button><button className={strategy.direction === 'fall' ? 'selected-fall' : ''} onClick={() => updateStrategy({direction:'fall'})}><ArrowDownRight size={15}/> Fall</button></div></div><div className="field-group"><label>REFERENCE DURATION</label><div className="number-field"><input type="number" min="1" max="100" value={strategy.duration} onChange={e => updateStrategy({duration:Math.max(1,Math.min(100,Number(e.target.value)))})}/><span>ticks</span></div></div></div>
               <div className="two-fields"><div className="field-group"><label>REFERENCE STAKE</label><div className="number-field stake-field"><span>$</span><input type="number" min="0.1" max="100" step="0.1" value={strategy.stake} onChange={e => updateStrategy({stake:Math.max(.1,Math.min(100,Number(e.target.value)))})}/><span>USD</span></div></div><div className="field-group"><label>MAXIMUM DEMO CAP</label><div className="number-field stake-field"><span>$</span><input type="number" min="0.1" max="100" step="0.1" value={strategy.maxStake} onChange={e => updateStrategy({maxStake:Math.max(.1,Math.min(100,Number(e.target.value)))})}/><span>USD</span></div></div></div><small className="field-hint">Reference values only. Ricom does not stake or place orders.</small>
               <div className="field-group"><label>MAXIMUM TESTS PER SESSION</label><div className="number-field"><input type="number" min="1" max="100" value={strategy.maxTestsPerSession} onChange={e => updateStrategy({maxTestsPerSession:Math.max(1,Math.min(100,Number(e.target.value)))})}/><span>tests</span></div></div>
-              <div className="builder-actions"><button className="button button-secondary" onClick={saveStrategy}><Check size={15}/> Save strategy</button><button className="button button-primary run-button" onClick={runSimulation} disabled={running || sessionStopped || tests.length >= strategy.maxTestsPerSession}><Play size={15} fill="currentColor"/>{running ? 'Testing…' : 'Test rule'}</button></div>
-              <div className="builder-actions session-actions"><button className="button button-secondary" onClick={() => {setSessionStopped(true);setRunMessage('Session stopped manually. Reset to run more tests.')}}><Square size={13}/> Stop session</button><button className="button button-secondary" onClick={() => {setTests([]);setSessionStopped(false);setRunMessage('Session reset. Ready for another test.')}}>Reset session</button></div>
+              <div className="builder-actions"><button className="button button-secondary" onClick={saveStrategy}><Check size={15}/> Save strategy</button><button className="button button-primary run-button" onClick={runSimulation} disabled={running || sessionStopped || sessionTestCount >= strategy.maxTestsPerSession}><Play size={15} fill="currentColor"/>{running ? 'Testing…' : 'Test rule'}</button></div>
+              <div className="builder-actions session-actions"><button className="button button-secondary" onClick={() => {setSessionStopped(true);setRunMessage('Session stopped manually. Reset to run more tests.')}}><Square size={13}/> Stop session</button><button className="button button-secondary" onClick={() => {setTests(current => current.filter(test => test.id.startsWith('local-')));setSessionTestCount(0);setSessionStopped(false);setRunMessage('Session reset. Ready for another test.')}}>Reset session</button></div>
               <div className="run-message"><span className="message-dot"/>{runMessage}</div>
             </section>
           </div>
