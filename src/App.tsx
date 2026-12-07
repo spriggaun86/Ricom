@@ -28,6 +28,9 @@ type TestRecord = {
   movesChecked: number
   time: string
   tickValues: number[]
+  evaluatedSignals: number
+  resolvedSignals: number
+  favorableSignals: number
 }
 const starter: Strategy = {
   id: 'draft', name: 'Momentum observation', market: 'Synthetic demo market',
@@ -36,7 +39,7 @@ const starter: Strategy = {
 }
 const sampleTicks = '100, 101, 102, 101, 103, 104, 103, 105, 106, 107, 106, 108'
 
-function evaluateSequence(raw: string, windowSize: number, direction: 'rise' | 'fall', threshold: number) {
+function evaluateSequence(raw: string, windowSize: number, duration: number, direction: 'rise' | 'fall', threshold: number) {
   const values = raw.split(/[，,\s]+/).filter(Boolean).map(Number)
   if (values.some(value => !Number.isFinite(value))) return { error: 'Use numbers separated by commas or spaces.' }
   if (values.length < windowSize + 1) return { error: `Enter at least ${windowSize + 1} tick values for this observation window.` }
@@ -51,7 +54,26 @@ function evaluateSequence(raw: string, windowSize: number, direction: 'rise' | '
   }
   if (!directionalMoves) return { error: 'The selected observation window contains no upward or downward movement.' }
   const percent = Math.round(matchingMoves / directionalMoves * 100)
-  return { percent, directionalMoves, signal: percent >= threshold }
+  let evaluatedSignals = 0
+  let resolvedSignals = 0
+  let favorableSignals = 0
+  for (let index = windowSize; index + duration < values.length; index++) {
+    const window = values.slice(index - windowSize, index + 1)
+    let moves = 0
+    let matches = 0
+    for (let move = 1; move < window.length; move++) {
+      const delta = window[move] - window[move - 1]
+      if (delta === 0) continue
+      moves++
+      if ((direction === 'rise' && delta > 0) || (direction === 'fall' && delta < 0)) matches++
+    }
+    if (!moves || matches / moves * 100 < threshold) continue
+    evaluatedSignals++
+    const exitDelta = values[index + duration] - values[index]
+    resolvedSignals++
+    if ((direction === 'rise' && exitDelta > 0) || (direction === 'fall' && exitDelta < 0)) favorableSignals++
+  }
+  return { percent, directionalMoves, signal: percent >= threshold, evaluatedSignals, resolvedSignals, favorableSignals }
 }
 
 export default function App() {
@@ -94,7 +116,7 @@ export default function App() {
       const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).limit(100)
       if (!alive) return
       if (error) { setRunMessage(`Could not load test history: ${error.message}`); return }
-      setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), tickValues: row.tick_values })))
+      setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), tickValues: row.tick_values, evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0, favorableSignals: row.favorable_signals || 0 })))
     }
     void loadTests()
     const load = async () => {
@@ -114,6 +136,10 @@ export default function App() {
   const signalCount = tests.filter(test => test.result === 'signal').length
   const noSignalCount = tests.length - signalCount
   const signalRate = tests.length ? Math.round(signalCount / tests.length * 100) : 0
+  const evaluatedSignals = tests.reduce((sum, test) => sum + test.evaluatedSignals, 0)
+  const resolvedSignals = tests.reduce((sum, test) => sum + test.resolvedSignals, 0)
+  const favorableSignals = tests.reduce((sum, test) => sum + test.favorableSignals, 0)
+  const followThrough = resolvedSignals ? Math.round(favorableSignals / resolvedSignals * 100) : null
   const nav = [
     { label: 'Overview', icon: LayoutDashboard },
     { label: 'Strategy builder', icon: SlidersHorizontal },
@@ -156,7 +182,7 @@ export default function App() {
       return
     }
     setRunning(true)
-    const evaluation = evaluateSequence(tickSequence, strategy.tickWindow, strategy.direction, strategy.threshold)
+    const evaluation = evaluateSequence(tickSequence, strategy.tickWindow, strategy.duration, strategy.direction, strategy.threshold)
     if ('error' in evaluation) {
       setRunMessage(evaluation.error ?? 'Invalid tick sequence.')
       setRunning(false)
@@ -168,6 +194,9 @@ export default function App() {
       directionalPercent: evaluation.percent, movesChecked: evaluation.directionalMoves,
       time: new Date().toLocaleString(),
       tickValues: tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number).slice(-(strategy.tickWindow + 1)),
+      evaluatedSignals: evaluation.evaluatedSignals,
+      resolvedSignals: evaluation.resolvedSignals,
+      favorableSignals: evaluation.favorableSignals,
     }
     if (supabase && session?.user) {
       const { error } = await supabase.from('strategy_rule_tests').insert({
@@ -179,6 +208,9 @@ export default function App() {
         matching_percent: record.directionalPercent,
         moves_checked: record.movesChecked,
         result: record.result,
+        evaluated_signals: record.evaluatedSignals,
+        resolved_signals: record.resolvedSignals,
+        favorable_signals: record.favorableSignals,
       })
       if (error) { setRunMessage(`Test calculated, but could not save it: ${error.message}`); setRunning(false); return }
     }
@@ -229,7 +261,7 @@ export default function App() {
             <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{sessionTestCount.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'CLOUD-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCHES</span><Crosshair size={17}/></div><div className="stat-value positive">{signalCount}</div><div className="stat-foot"><span className="positive-text">Matched conditions</span><span>Not winning trades</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>NO SIGNAL</span><Activity size={17}/></div><div className="stat-value">{noSignalCount}</div><div className="stat-foot"><span>Below threshold</span><span>Rule test results</span></div></div>
-            <div className="stat-card"><div className="stat-top"><span>RULE MATCH RATE</span><TrendingUp size={17}/></div><div className="stat-value">{signalRate}<small>%</small></div><div className="stat-foot"><span>Of tests run</span><span>Not predictive</span></div></div>
+            <div className="stat-card"><div className="stat-top"><span>SAMPLE FOLLOW-THROUGH</span><TrendingUp size={17}/></div><div className="stat-value">{followThrough === null ? '—' : followThrough}<small>{followThrough === null ? '' : '%'}</small></div><div className="stat-foot"><span>{favorableSignals}/{resolvedSignals} directional moves</span><span>Supplied data only</span></div></div>
           </section>
           <div className="dashboard-grid">
             <section className="panel chart-panel"><div className="panel-heading"><div><div className="panel-kicker">ILLUSTRATIVE DATA</div><h2>Sample movement profile</h2></div><div className="chart-controls"><span className="synthetic-tag"><span/> SYNTHETIC</span><span className="select-like">Example series</span></div></div><div className="chart-summary"><strong>—</strong><span>Illustrative only</span><span className="chart-divider"/><span>Not live market data</span></div><div className="chart-wrap"><div className="chart-y-labels"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Illustrative synthetic price movement chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d99a68" stopOpacity=".22"/><stop offset="100%" stopColor="#d99a68" stopOpacity="0"/></linearGradient></defs><path d={`M ${chartPath} L 100,100 L 0,100 Z`} fill="url(#chartFill)"/><polyline points={chartPath} fill="none" stroke="#d99a68" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/></svg><div className="chart-x-labels"><span>Sample 01</span><span>Sample 08</span><span>Sample 16</span><span>Sample 24</span><span>Sample 34</span></div></div><div className="chart-foot"><span><i className="legend-line"/> Synthetic illustration</span><span>Not a price feed</span></div></section>
@@ -247,7 +279,7 @@ export default function App() {
             </section>
           </div>
           <section className="panel sequence-panel"><div className="panel-heading"><div><div className="panel-kicker">TEST INPUT</div><h2>Tick sequence</h2></div><button className="text-action" onClick={() => setTickSequence(sampleTicks)}>Load sample values</button></div><p className="sequence-help">Enter numeric values separated by commas or spaces. The engine checks the most recent observation window and counts upward or downward moves.</p><textarea className="tick-input" value={tickSequence} onChange={e => setTickSequence(e.target.value)} rows={3} spellCheck={false}/><div className="sequence-foot"><span>{tickSequence.split(/[，,\s]+/).filter(Boolean).length} values entered</span><span>Flat moves are ignored · No future prediction</span></div></section>
-          <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{(activeTab === 'Trade history' ? tests : tests.slice(0,6)).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}</span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}</section>
+          <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{(activeTab === 'Trade history' ? tests : tests.slice(0,6)).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}<small>{test.favorableSignals}/{test.resolvedSignals} follow-through</small></span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}</section>
             <section className="panel saved-panel"><div className="panel-heading"><div><div className="panel-kicker">YOUR CONFIGURATIONS</div><h2>Saved strategies</h2></div><button className="icon-btn" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={17}/></button></div>{strategies.length ? strategies.slice(0,4).map(item => <button className="saved-strategy" key={item.id} onClick={() => {setStrategy(item);setActiveTab('Strategy builder')}}><div className="saved-strategy-icon"><Code2 size={16}/></div><div><strong>{item.name}</strong><small>{item.direction.toUpperCase()} · {item.tickWindow} moves · {item.threshold}%</small></div><ChevronRight size={15}/></button>) : <div className="empty-state compact"><div className="empty-icon"><BookOpen size={19}/></div><strong>No saved strategies</strong><span>Save your configuration to keep it here.</span></div>}<button className="new-strategy-link" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={14}/> Create a strategy</button></section></div>
           <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>
         </div>
