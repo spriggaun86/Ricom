@@ -37,7 +37,7 @@ const starter: Strategy = {
   direction: 'rise', stake: 1, duration: 5, tickWindow: 10, threshold: 60,
   maxStake: 5, maxTestsPerSession: 20,
 }
-const sampleTicks = '100, 101, 102, 101, 103, 104, 103, 105, 106, 107, 106, 108'
+const sampleTicks = '100, 101, 102, 101, 103, 104, 103, 105, 106, 107, 106, 108, 109, 110, 109, 111, 112, 113, 112, 114, 115'
 
 function evaluateSequence(raw: string, windowSize: number, duration: number, direction: 'rise' | 'fall', threshold: number) {
   const values = raw.split(/[，,\s]+/).filter(Boolean).map(Number)
@@ -135,7 +135,6 @@ export default function App() {
 
   const signalCount = tests.filter(test => test.result === 'signal').length
   const noSignalCount = tests.length - signalCount
-  const signalRate = tests.length ? Math.round(signalCount / tests.length * 100) : 0
   const evaluatedSignals = tests.reduce((sum, test) => sum + test.evaluatedSignals, 0)
   const resolvedSignals = tests.reduce((sum, test) => sum + test.resolvedSignals, 0)
   const favorableSignals = tests.reduce((sum, test) => sum + test.favorableSignals, 0)
@@ -216,9 +215,7 @@ export default function App() {
     }
     setTests(current => [record, ...current])
     setSessionTestCount(count => count + 1)
-    setRunMessage(evaluation.signal
-      ? `Rule matched: ${evaluation.percent}% of directional moves were ${strategy.direction === 'rise' ? 'upward' : 'downward'}.`
-      : `No signal: ${evaluation.percent}% matched; the configured threshold is ${strategy.threshold}%.`)
+    setRunMessage(`${evaluation.signal ? 'Rule matched' : 'No signal'}: ${evaluation.percent}% of the latest window matched. Historical sample: ${evaluation.favorableSignals} of ${evaluation.resolvedSignals} eligible signals moved in the selected direction after ${strategy.duration} ticks.`)
     setRunning(false)
   }
 
@@ -279,7 +276,7 @@ export default function App() {
             </section>
           </div>
           <section className="panel sequence-panel"><div className="panel-heading"><div><div className="panel-kicker">TEST INPUT</div><h2>Tick sequence</h2></div><button className="text-action" onClick={() => setTickSequence(sampleTicks)}>Load sample values</button></div><p className="sequence-help">Enter numeric values separated by commas or spaces. The engine checks the most recent observation window and counts upward or downward moves.</p><textarea className="tick-input" value={tickSequence} onChange={e => setTickSequence(e.target.value)} rows={3} spellCheck={false}/><div className="sequence-foot"><span>{tickSequence.split(/[，,\s]+/).filter(Boolean).length} values entered</span><span>Flat moves are ignored · No future prediction</span></div></section>
-          <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{(activeTab === 'Trade history' ? tests : tests.slice(0,6)).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}<small>{test.favorableSignals}/{test.resolvedSignals} follow-through</small></span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}</section>
+          <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{(activeTab === 'Trade history' ? tests : tests.slice(0,6)).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}<small>{test.evaluatedSignals} signals · {test.favorableSignals}/{test.resolvedSignals} follow-through</small></span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}</section>
             <section className="panel saved-panel"><div className="panel-heading"><div><div className="panel-kicker">YOUR CONFIGURATIONS</div><h2>Saved strategies</h2></div><button className="icon-btn" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={17}/></button></div>{strategies.length ? strategies.slice(0,4).map(item => <button className="saved-strategy" key={item.id} onClick={() => {setStrategy(item);setActiveTab('Strategy builder')}}><div className="saved-strategy-icon"><Code2 size={16}/></div><div><strong>{item.name}</strong><small>{item.direction.toUpperCase()} · {item.tickWindow} moves · {item.threshold}%</small></div><ChevronRight size={15}/></button>) : <div className="empty-state compact"><div className="empty-icon"><BookOpen size={19}/></div><strong>No saved strategies</strong><span>Save your configuration to keep it here.</span></div>}<button className="new-strategy-link" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={14}/> Create a strategy</button></section></div>
           <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>
         </div>
