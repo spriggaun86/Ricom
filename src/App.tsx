@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, BookOpen,
-  Check, ChevronDown, ChevronRight, CircleHelp, Clock3, Code2, Command,
-  Crosshair, FlaskConical, Gauge, LayoutDashboard, LogOut, Menu, Play,
-  Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal, Sparkles,
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen,
+  Check, ChevronDown, ChevronRight, CircleHelp, Code2,
+  Crosshair, FlaskConical, LayoutDashboard, LogOut, Menu, Play,
+  Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal,
   TrendingUp, Wallet, X, Zap
 } from 'lucide-react'
-import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { supabase } from './lib/supabase'
 
 type Strategy = {
   id: string
@@ -57,7 +57,7 @@ export default function App() {
   const [running, setRunning] = useState(false)
   const [runMessage, setRunMessage] = useState('Ready for a demo run')
   const [balance, setBalance] = useState(1000)
-  const [startingBalance, setStartingBalance] = useState(1000)
+  const startingBalance = 1000
   const [mobileNav, setMobileNav] = useState(false)
 
   useEffect(() => {
