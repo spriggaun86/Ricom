@@ -52,7 +52,6 @@ function evaluateSequence(raw: string, windowSize: number, direction: 'rise' | '
   const percent = Math.round(matchingMoves / directionalMoves * 100)
   return { percent, directionalMoves, signal: percent >= threshold }
 }
-const money = (n: number) => `$${n.toFixed(2)}`
 
 export default function App() {
   const [session, setSession] = useState<any>(null)
@@ -80,10 +79,11 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!supabase || !session?.user) return
+    const client = supabase
+    if (!client || !session?.user) return
     let alive = true
     const load = async () => {
-      const { data, error } = await supabase.from('strategies').select('*').order('updated_at', { ascending: false })
+      const { data, error } = await client.from('strategies').select('*').order('updated_at', { ascending: false })
       if (!alive) return
       if (error) { setRunMessage(`Could not load saved strategies: ${error.message}`); return }
       if (data?.length) {
@@ -143,7 +143,7 @@ export default function App() {
     setRunning(true)
     const evaluation = evaluateSequence(tickSequence, strategy.tickWindow, strategy.direction, strategy.threshold)
     if ('error' in evaluation) {
-      setRunMessage(evaluation.error)
+      setRunMessage(evaluation.error ?? 'Invalid tick sequence.')
       setRunning(false)
       return
     }
