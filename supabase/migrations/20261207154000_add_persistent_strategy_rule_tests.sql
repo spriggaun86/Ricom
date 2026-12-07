@@ -11,6 +11,9 @@ create table if not exists public.strategy_rule_tests (
   matching_percent integer not null check (matching_percent between 0 and 100),
   moves_checked integer not null check (moves_checked between 1 and 5000),
   result text not null check (result in ('signal', 'no-signal')),
+  evaluated_signals integer not null default 0 check (evaluated_signals >= 0),
+  resolved_signals integer not null default 0 check (resolved_signals >= 0),
+  favorable_signals integer not null default 0 check (favorable_signals >= 0 and favorable_signals <= resolved_signals),
   created_at timestamptz not null default now()
 );
 
