@@ -1,12 +1,26 @@
 # Ricom
 
-Ricom is a strategy-building and analysis workspace. The first release is deliberately **simulation-only**: no broker orders, no deposits, no withdrawals, and no real-money execution.
+Ricom is a strategy-building and analysis workspace. The first release is deliberately **simulation-only**: no broker orders, deposits, withdrawals, or real-money execution.
 
 ## Stack
 
 - React + TypeScript + Vite
 - Supabase Auth and Postgres with Row Level Security
 - Cloudflare Pages-compatible static build
+
+## Current features
+
+- Email/password account access
+- User-owned strategy configurations stored in Supabase
+- Configurable Rise/Fall rule with an observation window and directional threshold
+- Deterministic testing against tick values entered by the user
+- Persistent, account-scoped rule-test history for signed-in users
+- Session test limits and manual stop/reset controls
+- Warm charcoal and amber interface with restrained blue, purple, and green accents
+
+The rule tester counts directional moves in the selected observation window and checks whether the chosen direction meets the configured percentage threshold. A match is only a rule-condition match. It is not a forecast, a winning trade, or evidence of profitability.
+
+Guest tests stay in the current browser session. Signed-in test history is stored in Supabase and protected by Row Level Security.
 
 ## Local development
 
@@ -19,18 +33,10 @@ Ricom is a strategy-building and analysis workspace. The first release is delibe
 
 `npm run build`
 
-## Current scope
-
-- Email/password account access
-- Private user profiles and strategy storage
-- Configurable strategy parameters
-- Clearly labelled synthetic demo simulation
-- Per-user simulation history
-
-Synthetic demo data is not broker data, a forecast, or evidence of a profitable strategy. Never add a Supabase secret key to browser code or commit credentials.
+GitHub Actions runs the production build and a dependency audit on pushes and pull requests.
 
 ## Deployment
 
 Use Cloudflare Pages with build command `npm run build` and output directory `dist`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build environment variables.
 
-Ricom's current test engine evaluates user-entered sample tick sequences deterministically. It does not execute broker orders or forecast market prices.
+Never add a Supabase secret/service-role key to browser code or commit credentials.
