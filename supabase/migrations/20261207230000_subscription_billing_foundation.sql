@@ -29,6 +29,7 @@ create table if not exists public.payment_transactions (
 
 create index if not exists subscriptions_user_status_idx on public.subscriptions(user_id, status);
 create index if not exists payment_transactions_user_created_idx on public.payment_transactions(user_id, created_at desc);
+create index if not exists payment_transactions_subscription_id_idx on public.payment_transactions(subscription_id);
 
 alter table public.subscriptions enable row level security;
 alter table public.payment_transactions enable row level security;
