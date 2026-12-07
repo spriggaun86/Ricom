@@ -32,3 +32,5 @@ Synthetic demo data is not broker data, a forecast, or evidence of a profitable 
 ## Deployment
 
 Use Cloudflare Pages with build command `npm run build` and output directory `dist`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build environment variables.
+
+Ricom's current test engine evaluates user-entered sample tick sequences deterministically. It does not execute broker orders or forecast market prices.
