@@ -44,3 +44,12 @@ GitHub Actions runs the dependency audit, strategy tests, and production build o
 Use Cloudflare Pages with build command `npm run build` and output directory `dist`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build environment variables.
 
 Never add a Supabase secret/service-role key to browser code or commit credentials.
+
+
+## Subscriptions and payments
+
+Ricom uses a Free + Pro subscription model. Planned pricing is KSh 499 monthly or KSh 4,999 yearly. The billing interface currently displays M-Pesa and card payment options through Flutterwave, but checkout is intentionally disabled until merchant ownership and provider onboarding are verified.
+
+The Supabase billing foundation stores subscription status and payment transaction records. Users can read only their own records; browser clients cannot create or modify billing records. Payment verification and subscription activation must be performed by a trusted server-side provider webhook after merchant credentials are configured. Never put provider secrets or Supabase service-role keys in frontend code.
+
+Ricom remains a simulation and strategy-research product. It does not execute broker trades or accept trading deposits.
