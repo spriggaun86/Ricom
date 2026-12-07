@@ -1,0 +1,75 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Activity, Wifi, WifiOff } from 'lucide-react'
+
+type Tick = { epoch:number; quote:number }
+type SymbolItem = { symbol:string; display_name:string; market:string; submarket:string; pip:number }
+
+const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
+
+export default function MarketTimeline() {
+  const [symbols,setSymbols]=useState<SymbolItem[]>([])
+  const [symbol,setSymbol]=useState('1HZ100V')
+  const [ticks,setTicks]=useState<Tick[]>([])
+  const [status,setStatus]=useState<'connecting'|'live'|'offline'>('connecting')
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    let socket:WebSocket|undefined
+    let retry:number|undefined
+    let alive=true
+    const connect=()=>{
+      setStatus('connecting')
+      socket=new WebSocket(endpoint)
+      socket.onopen=()=>{
+        if(!alive)return
+        setStatus('live');setError('')
+        socket?.send(JSON.stringify({active_symbols:'brief',req_id:1}))
+        socket?.send(JSON.stringify({ticks_history:symbol,count:120,end:'latest',style:'ticks',req_id:2}))
+        socket?.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:3}))
+      }
+      socket.onmessage=(event)=>{
+        if(!alive)return
+        try{
+          const data=JSON.parse(event.data)
+          if(data.error){setError(data.error.message||'Market data unavailable');return}
+          if(data.msg_type==='active_symbols'){
+            const list=(data.active_symbols||[]) as SymbolItem[]
+            setSymbols(list)
+            if(!list.some(item=>item.symbol===symbol)){
+              const first=list.find(item=>item.market==='synthetic_index')||list.find(item=>item.market==='forex')
+              if(first)setSymbol(first.symbol)
+            }
+          }
+          if(data.msg_type==='history'&&data.history){
+            const prices=data.history.prices||[]
+            const times=data.history.times||[]
+            setTicks(prices.map((quote:number,i:number)=>({quote,epoch:times[i]})).slice(-180))
+          }
+          if(data.msg_type==='tick'&&data.tick){
+            setTicks(current=>[...current,{quote:Number(data.tick.quote),epoch:Number(data.tick.epoch)}].slice(-180))
+          }
+        }catch{setError('Could not read market response')}
+      }
+      socket.onerror=()=>{if(alive){setStatus('offline');setError('Market connection interrupted')}}
+      socket.onclose=()=>{if(alive){setStatus('offline');retry=window.setTimeout(connect,4000)}}
+    }
+    connect()
+    return ()=>{alive=false;if(retry)clearTimeout(retry);socket?.close()}
+  },[symbol])
+  const values=ticks.map(t=>t.quote)
+  const min=Math.min(...values),max=Math.max(...values)
+  const points=values.map((v,i)=>`${values.length<2?0:i/(values.length-1)*100},${max===min?50:92-(v-min)/(max-min)*84}`).join(' ')
+  const current=ticks[ticks.length-1]
+  const previous=ticks[ticks.length-2]
+  const change=current&&previous?current.quote-previous.quote:0
+  const marketSymbols=symbols.filter(item=>item.market==='synthetic_index'||item.market==='forex')
+  const selected=symbols.find(item=>item.symbol===symbol)
+  return <section className="panel chart-panel market-timeline">
+    <div className="panel-heading"><div><div className="panel-kicker">DERIV PUBLIC MARKET DATA</div><h2>Live market timeline</h2></div><span className={`market-status ${status}`}>{status==='live'?<Wifi size={13}/>:<WifiOff size={13}/>} {status==='live'?'LIVE FEED':status.toUpperCase()}</span></div>
+    <div className="market-toolbar"><label>MARKET<select value={symbol} onChange={e=>{setTicks([]);setSymbol(e.target.value)}}>{marketSymbols.map(item=><option key={item.symbol} value={item.symbol}>{item.display_name} · {item.market==='forex'?'Forex':'Synthetic'}</option>)}</select></label><span className="market-type">{selected?.market==='forex'?'FOREX':selected?'DERIV SYNTHETIC':'LOADING SYMBOLS'}</span></div>
+    <div className="market-price"><strong>{current?current.quote.toFixed(selected?.pip??2):'—'}</strong><span className={change>=0?'positive-text':'negative-text'}>{current&&previous?`${change>=0?'+':''}${change.toFixed(selected?.pip??2)}`:'Waiting for ticks'}</span></div>
+    <div className="chart-wrap market-chart"><div className="chart-y-labels"><span>{max?max.toFixed(2):'—'}</span><span>{values.length?((max+min)/2).toFixed(2):'—'}</span><span>{min?min.toFixed(2):'—'}</span></div><svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Live Deriv market price chart"><polyline points={points} fill="none" stroke="#e99a57" strokeWidth="1.7" vectorEffect="non-scaling-stroke"/></svg><div className="chart-x-labels"><span>Oldest</span><span>Recent</span><span>Live</span></div></div>
+    <div className="chart-foot"><span><i className="legend-line"/> {ticks.length} price observations</span><span>{selected?.submarket||'Deriv'} · public feed</span></div>
+    {error&&<p className="market-error">{error}. Check your connection or choose another market.</p>}
+    <p className="market-disclaimer">Read-only market data for analysis and simulation. Availability and prices are supplied by Deriv; this does not place trades.</p>
+  </section>
+}
