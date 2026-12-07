@@ -194,7 +194,7 @@ export default function App() {
       result: evaluation.signal ? 'signal' : 'no-signal',
       directionalPercent: evaluation.percent, movesChecked: evaluation.directionalMoves,
       time: new Date().toLocaleString(),
-      tickValues: tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number),
+      tickValues: tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number),
       evaluatedSignals: evaluation.evaluatedSignals,
       resolvedSignals: evaluation.resolvedSignals,
       favorableSignals: evaluation.favorableSignals,
@@ -229,7 +229,7 @@ export default function App() {
       test.movesChecked, test.evaluatedSignals, test.resolvedSignals, test.favorableSignals,
       JSON.stringify(test.tickValues),
     ].map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
-    const csv = [headers.join(','), ...rows].join('\\n')
+    const csv = [headers.join(','), ...rows].join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
@@ -252,7 +252,7 @@ export default function App() {
   }
   const signOut = async () => { await supabase?.auth.signOut(); setSession(null) }
   const chartPoints = useMemo(() => {
-    const values = tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number).filter(Number.isFinite).slice(-80)
+    const values = tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number).filter(Number.isFinite).slice(-80)
     if (values.length < 2) return [50, 50]
     const low = Math.min(...values)
     const high = Math.max(...values)
