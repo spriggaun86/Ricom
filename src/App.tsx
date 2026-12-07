@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen,
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
@@ -322,14 +322,6 @@ export default function App() {
     setAuthMessage('We sent a six-digit confirmation code to your email. Enter it here to activate your account.')
   }
   const signOut = async () => { const { error } = await supabase?.auth.signOut() || {}; if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }; setSession(null); setAuthOpen(false); setRunMessage('Signed out. Account data is no longer shown.') }
-  const chartPoints = useMemo(() => {
-    const values = tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number).filter(Number.isFinite).slice(-80)
-    if (values.length < 2) return [50, 50]
-    const low = Math.min(...values)
-    const high = Math.max(...values)
-    return values.map(value => high === low ? 50 : 8 + ((value - low) / (high - low)) * 84)
-  }, [tickSequence])
-  const chartPath = chartPoints.map((v, i) => `${(i / (chartPoints.length - 1)) * 100},${100 - v}`).join(' ')
 
   return (
     <div className="app-shell">
