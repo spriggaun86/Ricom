@@ -27,6 +27,7 @@ type TestRecord = {
   directionalPercent: number
   movesChecked: number
   time: string
+  tickValues: number[]
 }
 const starter: Strategy = {
   id: 'draft', name: 'Momentum observation', market: 'Synthetic demo market',
@@ -82,6 +83,13 @@ export default function App() {
     const client = supabase
     if (!client || !session?.user) return
     let alive = true
+    const loadTests = async () => {
+      const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).limit(100)
+      if (!alive) return
+      if (error) { setRunMessage(`Could not load test history: ${error.message}`); return }
+      setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), tickValues: row.tick_values })))
+    }
+    void loadTests()
     const load = async () => {
       const { data, error } = await client.from('strategies').select('*').order('updated_at', { ascending: false })
       if (!alive) return
@@ -151,7 +159,21 @@ export default function App() {
       id: crypto.randomUUID(), direction: strategy.direction,
       result: evaluation.signal ? 'signal' : 'no-signal',
       directionalPercent: evaluation.percent, movesChecked: evaluation.directionalMoves,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      time: new Date().toLocaleString(),
+      tickValues: tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number).slice(-(strategy.tickWindow + 1)),
+    }
+    if (supabase && session?.user) {
+      const { error } = await supabase.from('strategy_rule_tests').insert({
+        user_id: session.user.id,
+        strategy_id: strategy.id !== 'draft' && !strategy.id.startsWith('local-') ? strategy.id : null,
+        tick_values: record.tickValues,
+        direction: record.direction,
+        threshold: strategy.threshold,
+        matching_percent: record.directionalPercent,
+        moves_checked: record.movesChecked,
+        result: record.result,
+      })
+      if (error) { setRunMessage(`Test calculated, but could not save it: ${error.message}`); setRunning(false); return }
     }
     setTests(current => [record, ...current])
     setRunMessage(evaluation.signal
@@ -196,7 +218,7 @@ export default function App() {
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>YOUR STRATEGY WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Strategy command centre' : activeTab}</h1><p>Build your rules. Test sample data. Inspect what the rules actually detect.</p></div><div className="heading-actions"><span className="demo-pill"><span/> TEST ENVIRONMENT</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div></div>
           <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>Offline rule testing only</strong><span>Ricom evaluates the tick sequence entered below. It does not connect to a broker, place trades, or predict future prices.</span></div></div>
           <section className="stats-grid">
-            <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{tests.length.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">LOCAL SESSION</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
+            <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{tests.length.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'CLOUD-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCHES</span><Crosshair size={17}/></div><div className="stat-value positive">{signalCount}</div><div className="stat-foot"><span className="positive-text">Matched conditions</span><span>Not winning trades</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>NO SIGNAL</span><Activity size={17}/></div><div className="stat-value">{noSignalCount}</div><div className="stat-foot"><span>Below threshold</span><span>Rule test results</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCH RATE</span><TrendingUp size={17}/></div><div className="stat-value">{signalRate}<small>%</small></div><div className="stat-foot"><span>Of tests run</span><span>Not predictive</span></div></div>
@@ -217,7 +239,7 @@ export default function App() {
             </section>
           </div>
           <section className="panel sequence-panel"><div className="panel-heading"><div><div className="panel-kicker">TEST INPUT</div><h2>Tick sequence</h2></div><button className="text-action" onClick={() => setTickSequence(sampleTicks)}>Load sample values</button></div><p className="sequence-help">Enter numeric values separated by commas or spaces. The engine checks the most recent observation window and counts upward or downward moves.</p><textarea className="tick-input" value={tickSequence} onChange={e => setTickSequence(e.target.value)} rows={3} spellCheck={false}/><div className="sequence-foot"><span>{tickSequence.split(/[，,\s]+/).filter(Boolean).length} values entered</span><span>Flat moves are ignored · No future prediction</span></div></section>
-          <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{tests.slice(0,6).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}</span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>Enter sample values and test your configured rule.</span></div>}</section>
+          <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{tests.slice(0,6).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}</span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}</section>
             <section className="panel saved-panel"><div className="panel-heading"><div><div className="panel-kicker">YOUR CONFIGURATIONS</div><h2>Saved strategies</h2></div><button className="icon-btn" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={17}/></button></div>{strategies.length ? strategies.slice(0,4).map(item => <button className="saved-strategy" key={item.id} onClick={() => {setStrategy(item);setActiveTab('Strategy builder')}}><div className="saved-strategy-icon"><Code2 size={16}/></div><div><strong>{item.name}</strong><small>{item.direction.toUpperCase()} · {item.tickWindow} moves · {item.threshold}%</small></div><ChevronRight size={15}/></button>) : <div className="empty-state compact"><div className="empty-icon"><BookOpen size={19}/></div><strong>No saved strategies</strong><span>Save your configuration to keep it here.</span></div>}<button className="new-strategy-link" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={14}/> Create a strategy</button></section></div>
           <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>
         </div>
