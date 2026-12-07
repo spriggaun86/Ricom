@@ -87,7 +87,7 @@ export default function App() {
       if (!alive) return
       if (error) { setRunMessage(`Could not load saved strategies: ${error.message}`); return }
       if (data?.length) {
-        const mapped = data.map((row: any) => ({ id: row.id, ...row.config, name: row.name, market: row.market || 'Synthetic demo market' })) as Strategy[]
+        const mapped = data.map((row: any) => ({ ...starter, ...row.config, id: row.id, name: row.name, market: row.market || 'Synthetic demo market' })) as Strategy[]
         setStrategies(mapped)
         setStrategy(mapped[0])
       }
@@ -137,7 +137,7 @@ export default function App() {
     if (sessionStopped) { setRunMessage('This test session is stopped. Reset it to continue.'); return }
     if (tests.length >= strategy.maxTestsPerSession) { setSessionStopped(true); setRunMessage('Session test limit reached. Reset the session to continue.'); return }
     if (!Number.isFinite(strategy.stake) || strategy.stake <= 0 || strategy.stake > strategy.maxStake) {
-      setRunMessage(`Stake setting must be between $0.10 and your $ ${strategy.maxStake.toFixed(2)} demo cap.`.replace('$ $', '$'))
+      setRunMessage(`Reference stake must be between $0.10 and your ${strategy.maxStake.toFixed(2)} demo cap.`)
       return
     }
     setRunning(true)
@@ -209,7 +209,7 @@ export default function App() {
               <div className="field-group"><label>OBSERVATION WINDOW <b>{strategy.tickWindow} MOVES</b></label><input type="range" min="3" max="50" value={strategy.tickWindow} onChange={e => updateStrategy({tickWindow:Number(e.target.value)})}/><div className="range-ends"><span>3 moves</span><span>50 moves</span></div></div>
               <div className="field-group"><label>DIRECTIONAL THRESHOLD</label><div className="condition-box"><div className="condition-icon"><Zap size={15}/></div><div><strong>Matching directional moves</strong><small>Minimum share required to flag a rule match</small></div><select value={strategy.threshold} onChange={e => updateStrategy({threshold:Number(e.target.value)})}><option value="55">55%</option><option value="60">60%</option><option value="65">65%</option><option value="70">70%</option><option value="75">75%</option></select></div></div>
               <div className="two-fields"><div className="field-group"><label>DIRECTION</label><div className="direction-toggle"><button className={strategy.direction === 'rise' ? 'selected-rise' : ''} onClick={() => updateStrategy({direction:'rise'})}><ArrowUpRight size={15}/> Rise</button><button className={strategy.direction === 'fall' ? 'selected-fall' : ''} onClick={() => updateStrategy({direction:'fall'})}><ArrowDownRight size={15}/> Fall</button></div></div><div className="field-group"><label>REFERENCE DURATION</label><div className="number-field"><input type="number" min="1" max="100" value={strategy.duration} onChange={e => updateStrategy({duration:Math.max(1,Math.min(100,Number(e.target.value)))})}/><span>ticks</span></div></div></div>
-              <div className="field-group"><label>MAXIMUM DEMO STAKE CAP</label><div className="number-field stake-field"><span>$</span><input type="number" min="0.1" max="100" step="0.1" value={strategy.maxStake} onChange={e => updateStrategy({maxStake:Math.max(.1,Math.min(100,Number(e.target.value)))})}/><span>USD</span></div><small className="field-hint">A guardrail setting only. No stake is used or placed.</small></div>
+              <div className="two-fields"><div className="field-group"><label>REFERENCE STAKE</label><div className="number-field stake-field"><span>$</span><input type="number" min="0.1" max="100" step="0.1" value={strategy.stake} onChange={e => updateStrategy({stake:Math.max(.1,Math.min(100,Number(e.target.value)))})}/><span>USD</span></div></div><div className="field-group"><label>MAXIMUM DEMO CAP</label><div className="number-field stake-field"><span>$</span><input type="number" min="0.1" max="100" step="0.1" value={strategy.maxStake} onChange={e => updateStrategy({maxStake:Math.max(.1,Math.min(100,Number(e.target.value)))})}/><span>USD</span></div></div></div><small className="field-hint">Reference values only. Ricom does not stake or place orders.</small>
               <div className="field-group"><label>MAXIMUM TESTS PER SESSION</label><div className="number-field"><input type="number" min="1" max="100" value={strategy.maxTestsPerSession} onChange={e => updateStrategy({maxTestsPerSession:Math.max(1,Math.min(100,Number(e.target.value)))})}/><span>tests</span></div></div>
               <div className="builder-actions"><button className="button button-secondary" onClick={saveStrategy}><Check size={15}/> Save strategy</button><button className="button button-primary run-button" onClick={runSimulation} disabled={running || sessionStopped || tests.length >= strategy.maxTestsPerSession}><Play size={15} fill="currentColor"/>{running ? 'Testing…' : 'Test rule'}</button></div>
               <div className="builder-actions session-actions"><button className="button button-secondary" onClick={() => {setSessionStopped(true);setRunMessage('Session stopped manually. Reset to run more tests.')}}><Square size={13}/> Stop session</button><button className="button button-secondary" onClick={() => {setTests([]);setSessionStopped(false);setRunMessage('Session reset. Ready for another test.')}}>Reset session</button></div>
