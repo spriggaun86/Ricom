@@ -65,6 +65,7 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false)
   const [subscription, setSubscription] = useState<any>(null)
   const [subscriptionLoading, setSubscriptionLoading] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
@@ -79,9 +80,13 @@ export default function App() {
 
   useEffect(() => {
     const client = supabase
-    if (!client || !session?.user) { setSubscription(null); setSubscriptionLoading(false); return }
+    if (!client || !session?.user) { setSubscription(null); setSubscriptionLoading(false); setIsAdmin(false); return }
     let alive = true
     setSubscriptionLoading(true)
+    void client.rpc('is_ricom_admin').then(({ data, error }) => {
+      if (!alive) return
+      setIsAdmin(!error && data === true)
+    })
     void client.from('subscriptions')
       .select('plan_code,status,provider,current_period_end')
       .eq('user_id', session.user.id)
@@ -140,9 +145,11 @@ export default function App() {
     { label: 'Simulation lab', icon: FlaskConical },
     { label: 'Trade history', icon: BarChart3 },
     { label: 'Plans & billing', icon: CreditCard },
+    ...(isAdmin ? [{ label: 'Admin console', icon: ShieldCheck }] : []),
   ]
   const activeSubscription = subscription?.status === 'active'
-  const currentPlanLabel = subscriptionLoading ? 'Checking…' : activeSubscription ? 'Pro' : 'Free'
+  const hasProAccess = isAdmin || activeSubscription
+  const currentPlanLabel = subscriptionLoading ? 'Checking…' : isAdmin ? 'Admin · Full access' : activeSubscription ? 'Pro' : 'Free'
   const updateStrategy = (patch: Partial<Strategy>) => setStrategy(current => ({ ...current, ...patch }))
 
   const saveStrategy = async () => {
@@ -313,7 +320,7 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="security-card"><div className="security-icon"><ShieldCheck size={17}/></div><div><strong>Simulation mode</strong><small>No broker execution</small></div><span className="status-dot"/></div>
           <button className="nav-item" onClick={() => setRunMessage('Settings will be added after the simulation engine is verified.')}><Settings2 size={17}/>Settings</button>
-          <div className="profile-row"><div className="profile-avatar">{session?.user?.email?.[0]?.toUpperCase() || 'G'}</div><div className="profile-info"><strong>{session?.user?.email?.split('@')[0] || 'Guest user'}</strong><small>{session ? 'Account connected' : 'Local preview'}</small></div>{session ? <button className="icon-btn" title="Sign out" onClick={signOut}><LogOut size={16}/></button> : <button className="icon-btn" title="Sign in" onClick={() => setAuthOpen(true)}><ChevronRight size={17}/></button>}</div>
+          <div className="profile-row"><div className="profile-avatar">{session?.user?.email?.[0]?.toUpperCase() || 'G'}</div><div className="profile-info"><strong>{session?.user?.email?.split('@')[0] || 'Guest user'}</strong><small>{isAdmin ? 'Administrator · Full access' : session ? 'Account connected' : 'Local preview'}</small></div>{session ? <button className="icon-btn" title="Sign out" onClick={signOut}><LogOut size={16}/></button> : <button className="icon-btn" title="Sign in" onClick={() => setAuthOpen(true)}><ChevronRight size={17}/></button>}</div>
         </div>
       </aside>
       {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation"/>}
@@ -322,11 +329,22 @@ export default function App() {
         <div className="content-wrap">
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>YOUR STRATEGY WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Strategy command centre' : activeTab}</h1><p>{activeTab === 'Plans & billing' ? 'Manage your Ricom plan and payment preferences.' : 'Build your rules. Test sample data. Inspect what the rules actually detect.'}</p></div>{activeTab !== 'Plans & billing' && <div className="heading-actions"><span className="demo-pill"><span/> TEST ENVIRONMENT</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div>}</div>
           <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Plans & billing' ? 'Payments are not live yet' : 'Offline rule testing only'}</strong><span>{activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : 'Ricom evaluates the tick sequence entered below. It does not connect to a broker, place trades, or predict future prices.'}</span></div></div>
-          {activeTab === 'Plans & billing' ? (
+          {activeTab === 'Admin console' ? (
             <section className="billing-page">
               <div className="billing-summary panel">
-                <div><div className="panel-kicker">YOUR ACCOUNT</div><h2>Current plan: {currentPlanLabel}</h2><p>{session ? (activeSubscription ? 'Your Pro subscription is active.' : 'You are currently using Ricom for free.') : 'Sign in to view your account subscription status.'}</p></div>
-                <span className={activeSubscription ? 'billing-status active' : 'billing-status'}>{subscriptionLoading ? 'CHECKING' : activeSubscription ? 'ACTIVE' : 'FREE'}</span>
+                <div><div className="panel-kicker">RICOM OWNER ACCESS</div><h2>Administrator account</h2><p>This account has complimentary full Pro access across every device where it signs in. No subscription or payment is required.</p></div>
+                <span className="billing-status active">ADMIN · PRO</span>
+              </div>
+              <section className="panel payment-panel">
+                <div className="panel-heading"><div><div className="panel-kicker">TRUSTED OWNER DEVICES</div><h2>Three-device owner arrangement</h2></div><ShieldCheck size={19}/></div>
+                <p className="billing-footnote">Your laptop and phone use your administrator account. Your partner's phone uses their separate administrator account. The role is attached to the verified account, not the physical device, so signing in on another device keeps the same access. Keep each account private and enable email confirmation.</p>
+              </section>
+            </section>
+          ) : activeTab === 'Plans & billing' ? (
+            <section className="billing-page">
+              <div className="billing-summary panel">
+                <div><div className="panel-kicker">YOUR ACCOUNT</div><h2>Current plan: {currentPlanLabel}</h2><p>{session ? (isAdmin ? 'Complimentary administrator access is active on this account.' : activeSubscription ? 'Your Pro subscription is active.' : 'You are currently using Ricom for free.') : 'Sign in to view your account subscription status.'}</p></div>
+                <span className={hasProAccess ? 'billing-status active' : 'billing-status'}>{subscriptionLoading ? 'CHECKING' : isAdmin ? 'ADMIN ACCESS' : activeSubscription ? 'ACTIVE' : 'FREE'}</span>
               </div>
               <div className="billing-plans">
                 <article className="plan-card panel">
