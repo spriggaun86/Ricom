@@ -17,4 +17,7 @@ jobs:
       - run: npm install
       - name: Dependency security audit
         run: npm audit --audit-level=high
-      - run: npm run build
+      - name: Run strategy engine tests
+        run: npm test
+      - name: Build production app
+        run: npm run build
