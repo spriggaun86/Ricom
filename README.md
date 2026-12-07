@@ -17,6 +17,7 @@ Ricom is a strategy-building and analysis workspace. The first release is delibe
 - Persistent, account-scoped rule-test history for signed-in users
 - CSV export of test history and the tick sequences used
 - Session test limits and manual stop/reset controls
+- Automated strategy-engine regression tests for validation, directional matching, and historical follow-through
 - Warm charcoal and amber interface with restrained blue, purple, and green accents
 
 The rule tester counts directional moves in each observation window, checks the configured threshold, and measures whether later values in the same supplied sequence moved in the selected direction after the configured duration. These are historical sample observations only. They are not forecasts, broker trades, or evidence of future profitability.
@@ -32,9 +33,11 @@ Guest tests stay in the current browser session. Signed-in test history is store
 
 ## Build
 
-`npm run build`
+`npm test` runs the strategy-engine regression suite.
 
-GitHub Actions runs the production build and a dependency audit on pushes and pull requests.
+`npm run build` creates the production bundle.
+
+GitHub Actions runs the dependency audit, strategy tests, and production build on pushes and pull requests.
 
 ## Deployment
 
