@@ -108,7 +108,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (supabase && !session?.user) { setTests([]); setSessionTestCount(0); setHistoryHasMore(false); setHistoryLoadedCount(0) }
+    if (supabase && !session?.user) { setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryLoadedCount(0) }
   }, [session])
 
   useEffect(() => {
@@ -116,6 +116,10 @@ export default function App() {
     if (!client || !session?.user) return
     let alive = true
     setTests([])
+    setStrategies([])
+    setStrategy(starter)
+    setHistoryHasMore(false)
+    setHistoryLoadedCount(0)
     setSessionTestCount(0)
     const loadTests = async () => {
       const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).range(0, 99)
