@@ -7,6 +7,7 @@ import {
   TrendingUp, X, Zap, Square
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { evaluateSequence } from './lib/evaluateSequence'
 
 type Strategy = {
   id: string
@@ -40,44 +41,6 @@ const starter: Strategy = {
   maxStake: 5, maxTestsPerSession: 20,
 }
 const sampleTicks = '100, 98, 99, 97, 98, 99, 98, 100, 102, 103, 105, 107, 106, 105, 106, 107, 105, 103, 101, 103, 104, 106, 107, 106, 105, 103, 105, 104, 106, 107, 106, 107, 109, 110, 109, 110'
-
-function evaluateSequence(raw: string, windowSize: number, duration: number, direction: 'rise' | 'fall', threshold: number) {
-  const values = raw.split(/[，,\s]+/).filter(Boolean).map(Number)
-  if (values.some(value => !Number.isFinite(value))) return { error: 'Use numbers separated by commas or spaces.' }
-  if (values.length > 5000) return { error: 'A test sequence can contain at most 5,000 values.' }
-  if (values.length < windowSize + 1) return { error: `Enter at least ${windowSize + 1} tick values for this observation window.` }
-  const recent = values.slice(-(windowSize + 1))
-  let directionalMoves = 0
-  let matchingMoves = 0
-  for (let i = 1; i < recent.length; i++) {
-    const delta = recent[i] - recent[i - 1]
-    if (delta === 0) continue
-    directionalMoves++
-    if ((direction === 'rise' && delta > 0) || (direction === 'fall' && delta < 0)) matchingMoves++
-  }
-  if (!directionalMoves) return { error: 'The selected observation window contains no upward or downward movement.' }
-  const percent = Math.round(matchingMoves / directionalMoves * 100)
-  let evaluatedSignals = 0
-  let resolvedSignals = 0
-  let favorableSignals = 0
-  for (let index = windowSize; index + duration < values.length; index++) {
-    const window = values.slice(index - windowSize, index + 1)
-    let moves = 0
-    let matches = 0
-    for (let move = 1; move < window.length; move++) {
-      const delta = window[move] - window[move - 1]
-      if (delta === 0) continue
-      moves++
-      if ((direction === 'rise' && delta > 0) || (direction === 'fall' && delta < 0)) matches++
-    }
-    if (!moves || matches / moves * 100 < threshold) continue
-    evaluatedSignals++
-    const exitDelta = values[index + duration] - values[index]
-    resolvedSignals++
-    if ((direction === 'rise' && exitDelta > 0) || (direction === 'fall' && exitDelta < 0)) favorableSignals++
-  }
-  return { percent, directionalMoves, signal: percent >= threshold, evaluatedSignals, resolvedSignals, favorableSignals }
-}
 
 export default function App() {
   const [session, setSession] = useState<any>(null)
