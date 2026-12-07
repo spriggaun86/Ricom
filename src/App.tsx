@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen,
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
-  Crosshair, Download, FlaskConical, LayoutDashboard, LogOut, Menu, Play,
+  Crosshair, CreditCard, Download, FlaskConical, LayoutDashboard, LogOut, Menu, Play, Smartphone,
   Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal, Trash2,
   TrendingUp, X, Zap, Square
 } from 'lucide-react'
@@ -63,6 +63,8 @@ export default function App() {
   const [runMessage, setRunMessage] = useState('Ready to test a tick sequence')
   const [sessionStopped, setSessionStopped] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
+  const [subscription, setSubscription] = useState<any>(null)
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
@@ -73,6 +75,24 @@ export default function App() {
 
   useEffect(() => {
     if (supabase && !session?.user) { setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryCursor(null) }
+  }, [session])
+
+  useEffect(() => {
+    const client = supabase
+    if (!client || !session?.user) { setSubscription(null); setSubscriptionLoading(false); return }
+    let alive = true
+    setSubscriptionLoading(true)
+    void client.from('subscriptions')
+      .select('plan_code,status,provider,current_period_end')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return
+        if (error) setRunMessage(`Could not load subscription status: ${error.message}`)
+        setSubscription(data || null)
+        setSubscriptionLoading(false)
+      })
+    return () => { alive = false }
   }, [session])
 
   useEffect(() => {
@@ -119,7 +139,10 @@ export default function App() {
     { label: 'Strategy builder', icon: SlidersHorizontal },
     { label: 'Simulation lab', icon: FlaskConical },
     { label: 'Trade history', icon: BarChart3 },
+    { label: 'Plans & billing', icon: CreditCard },
   ]
+  const activeSubscription = subscription?.status === 'active'
+  const currentPlanLabel = subscriptionLoading ? 'Checking…' : activeSubscription ? 'Pro' : 'Free'
   const updateStrategy = (patch: Partial<Strategy>) => setStrategy(current => ({ ...current, ...patch }))
 
   const saveStrategy = async () => {
@@ -297,8 +320,42 @@ export default function App() {
       <main className="main-area">
         <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={() => setMobileNav(true)}><Menu size={19}/></button><span className="breadcrumb">Workspace</span><ChevronRight size={14}/><strong>{activeTab}</strong></div><div className="topbar-right"><div className="live-indicator"><span/>SYSTEM OPERATIONAL</div><button className="icon-btn" title="Help" onClick={() => setRunMessage('Ricom tests your rule against the tick values you provide. It does not forecast markets.')}><CircleHelp size={17}/></button><button className="top-avatar" onClick={() => setAuthOpen(true)}>{session?.user?.email?.[0]?.toUpperCase() || 'G'}</button></div></header>
         <div className="content-wrap">
-          <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>YOUR STRATEGY WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Strategy command centre' : activeTab}</h1><p>Build your rules. Test sample data. Inspect what the rules actually detect.</p></div><div className="heading-actions"><span className="demo-pill"><span/> TEST ENVIRONMENT</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div></div>
-          <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>Offline rule testing only</strong><span>Ricom evaluates the tick sequence entered below. It does not connect to a broker, place trades, or predict future prices.</span></div></div>
+          <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>YOUR STRATEGY WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Strategy command centre' : activeTab}</h1><p>{activeTab === 'Plans & billing' ? 'Manage your Ricom plan and payment preferences.' : 'Build your rules. Test sample data. Inspect what the rules actually detect.'}</p></div>{activeTab !== 'Plans & billing' && <div className="heading-actions"><span className="demo-pill"><span/> TEST ENVIRONMENT</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div>}</div>
+          <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Plans & billing' ? 'Payments are not live yet' : 'Offline rule testing only'}</strong><span>{activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : 'Ricom evaluates the tick sequence entered below. It does not connect to a broker, place trades, or predict future prices.'}</span></div></div>
+          {activeTab === 'Plans & billing' ? (
+            <section className="billing-page">
+              <div className="billing-summary panel">
+                <div><div className="panel-kicker">YOUR ACCOUNT</div><h2>Current plan: {currentPlanLabel}</h2><p>{session ? (activeSubscription ? 'Your Pro subscription is active.' : 'You are currently using Ricom for free.') : 'Sign in to view your account subscription status.'}</p></div>
+                <span className={activeSubscription ? 'billing-status active' : 'billing-status'}>{subscriptionLoading ? 'CHECKING' : activeSubscription ? 'ACTIVE' : 'FREE'}</span>
+              </div>
+              <div className="billing-plans">
+                <article className="plan-card panel">
+                  <div className="plan-topline"><span className="panel-kicker">START HERE</span><span className="plan-tag">CURRENT BASE</span></div>
+                  <h2>Free</h2><div className="plan-price">KSh 0 <small>/ forever</small></div>
+                  <p className="plan-description">Explore Ricom's strategy workspace and simulation tools.</p>
+                  <ul><li>Strategy builder</li><li>Offline rule testing</li><li>Saved test history</li></ul>
+                  <button className="button button-secondary plan-button" disabled>{activeSubscription ? 'Included with your account' : 'Your current plan'}</button>
+                </article>
+                <article className="plan-card plan-featured panel">
+                  <div className="plan-topline"><span className="panel-kicker">FOR POWER USERS</span><span className="plan-tag pro-tag">PRO · PLANNED</span></div>
+                  <h2>Pro</h2><div className="plan-price">KSh 499 <small>/ month</small></div>
+                  <div className="annual-price">Or KSh 4,999 per year</div>
+                  <p className="plan-description">For users who need deeper analysis and more room to work.</p>
+                  <ul><li>Higher analysis limits</li><li>Expanded reports and exports</li><li>More saved strategy capacity</li><li>Priority feature access</li></ul>
+                  <button className="button button-primary plan-button" disabled><CreditCard size={15}/> Checkout not available yet</button>
+                </article>
+              </div>
+              <section className="panel payment-panel">
+                <div className="panel-heading"><div><div className="panel-kicker">PAYMENT METHODS</div><h2>Flexible Kenyan checkout</h2></div><ShieldCheck size={19}/></div>
+                <div className="payment-methods">
+                  <div className="payment-method"><Smartphone size={20}/><div><strong>M-Pesa</strong><small>Mobile money through Flutterwave checkout</small></div></div>
+                  <div className="payment-method"><CreditCard size={20}/><div><strong>Bank cards</strong><small>Visa and Mastercard through Flutterwave checkout</small></div></div>
+                </div>
+                <p className="billing-footnote">Flutterwave is the planned primary provider. Pesapal can be added as an alternative later. A separate M-Pesa Till is not normally needed when using a provider's hosted M-Pesa checkout. Live payments require approved merchant onboarding, verified ownership and secure server-side payment confirmation.</p>
+              </section>
+            </section>
+          ) : (
+          <>
           <section className="stats-grid">
             <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{sessionTestCount.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'CLOUD-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCHES</span><Crosshair size={17}/></div><div className="stat-value positive">{signalCount}</div><div className="stat-foot"><span className="positive-text">Matched conditions</span><span>Not winning trades</span></div></div>
@@ -324,7 +381,9 @@ export default function App() {
           <section className="panel sequence-panel"><div className="panel-heading"><div><div className="panel-kicker">TEST INPUT</div><h2>Tick sequence</h2></div><button className="text-action" onClick={() => setTickSequence(sampleTicks)}>Load sample values</button></div><p className="sequence-help">Enter numeric values separated by commas or spaces. The engine checks each eligible observation window, then measures directional follow-through after the configured duration using later values in the supplied sample.</p><textarea className="tick-input" value={tickSequence} onChange={e => setTickSequence(e.target.value)} rows={3} spellCheck={false}/><div className="sequence-foot"><span>{tickSequence.split(/[，,\s]+/).filter(Boolean).length} values entered</span><span>Flat moves are ignored · No future prediction</span></div></section>
           <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><div className="history-actions"><button className="text-action" onClick={exportHistory} disabled={!tests.length}><Download size={13}/> Export CSV</button><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{(activeTab === 'Trade history' ? tests : tests.slice(0,6)).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}<small>{test.evaluatedSignals} signals · {test.favorableSignals}/{test.resolvedSignals} follow-through</small></span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}{activeTab === 'Trade history' && historyHasMore && <button className="button button-secondary" onClick={loadMoreHistory} disabled={historyLoadingMore}>{historyLoadingMore ? 'Loading…' : 'Load older tests'}</button>}</section>
             <section className="panel saved-panel"><div className="panel-heading"><div><div className="panel-kicker">YOUR CONFIGURATIONS</div><h2>Saved strategies</h2></div><button className="icon-btn" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={17}/></button></div>{strategies.length ? strategies.slice(0,4).map(item => <div className="saved-strategy-row" key={item.id}><button className="saved-strategy" onClick={() => {setStrategy(item);setActiveTab('Strategy builder')}}><div className="saved-strategy-icon"><Code2 size={16}/></div><div><strong>{item.name}</strong><small>{item.direction.toUpperCase()} · {item.tickWindow} moves · {item.threshold}%</small></div><ChevronRight size={15}/></button><button className="icon-btn saved-delete" title={`Delete ${item.name}`} aria-label={`Delete ${item.name}`} onClick={() => void deleteStrategy(item)}><Trash2 size={14}/></button></div>) : <div className="empty-state compact"><div className="empty-icon"><BookOpen size={19}/></div><strong>No saved strategies</strong><span>Save your configuration to keep it here.</span></div>}<button className="new-strategy-link" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={14}/> Create a strategy</button></section></div>
-          <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>
+          </>)}
+          {activeTab === 'Plans & billing' && <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Simulation only · Payments pending verification</span><span>Designed and built by spriggaun86</span></footer>}
+          {activeTab !== 'Plans & billing' && <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>}
         </div>
       </main>
       {authOpen && <div className="modal-backdrop" onClick={() => setAuthOpen(false)}><div className="auth-modal" onClick={e => e.stopPropagation()}><button className="modal-close icon-btn" onClick={() => setAuthOpen(false)}><X size={18}/></button><div className="brand modal-brand"><div className="brand-mark"><Activity size={19}/></div><span>ricom<span className="brand-dot">.</span></span></div><h2>{authMode === 'signup' ? 'Create your workspace' : 'Welcome back'}</h2><p>Sign in to sync your saved strategy configurations.</p><form onSubmit={authenticate}><label>EMAIL ADDRESS</label><input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/><label>PASSWORD</label><input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters"/><button className="button button-primary auth-submit" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : 'Sign in'}</button></form>{authMessage && <div className="auth-message">{authMessage}</div>}<div className="auth-switch">{authMode === 'signup' ? 'Already have an account?' : 'New to Ricom?'} <button onClick={() => {setAuthMode(authMode === 'signup' ? 'signin' : 'signup');setAuthMessage('')}}>{authMode === 'signup' ? 'Sign in' : 'Create account'}</button></div><small className="auth-note">Account access stores strategy settings only.</small></div></div>}
