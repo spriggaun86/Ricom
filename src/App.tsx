@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen,
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
   Crosshair, Download, FlaskConical, LayoutDashboard, LogOut, Menu, Play,
-  Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal,
+  Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal, Trash2,
   TrendingUp, X, Zap, Square
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
@@ -183,6 +183,22 @@ export default function App() {
     setRunMessage('Strategy saved to your account.')
   }
 
+  const deleteStrategy = async (item: Strategy) => {
+    if (!window.confirm(`Delete the strategy "${item.name}"?`)) return
+    if (item.id.startsWith('local-') || item.id === 'draft') {
+      setStrategies(current => current.filter(strategyItem => strategyItem.id !== item.id))
+      if (strategy.id === item.id) setStrategy(starter)
+      setRunMessage('Local strategy removed.')
+      return
+    }
+    if (!supabase || !session?.user) return
+    const { error } = await supabase.from('strategies').delete().eq('id', item.id).eq('user_id', session.user.id)
+    if (error) { setRunMessage(`Could not delete strategy: ${error.message}`); return }
+    setStrategies(current => current.filter(strategyItem => strategyItem.id !== item.id))
+    if (strategy.id === item.id) setStrategy(starter)
+    setRunMessage('Strategy deleted from your account.')
+  }
+
   const runSimulation = async () => {
     if (running) return
     if (sessionStopped) { setRunMessage('This test session is stopped. Reset it to continue.'); return }
@@ -240,12 +256,15 @@ export default function App() {
     ].map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
     const csv = [headers.join(','), ...rows].join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
+    const url = URL.createObjectURL(new Blob(['\\uFEFF', blob], { type: 'text/csv;charset=utf-8;' }))
     const anchor = document.createElement('a')
     anchor.href = url
     anchor.download = 'ricom-test-history.csv'
+    anchor.style.display = 'none'
+    document.body.appendChild(anchor)
     anchor.click()
-    URL.revokeObjectURL(url)
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const loadMoreHistory = async () => {
@@ -280,9 +299,10 @@ export default function App() {
       : await supabase.auth.signInWithPassword({ email, password })
     setAuthBusy(false)
     setAuthMessage(result.error?.message || (authMode === 'signup' ? 'Check your email to confirm your account.' : 'Signed in successfully.'))
-    if (!result.error && authMode === 'signin') setAuthOpen(false)
+    if (!result.error && authMode === 'signin') { setAuthOpen(false); setPassword('') }
+    if (!result.error && authMode === 'signup') setPassword('')
   }
-  const signOut = async () => { await supabase?.auth.signOut(); setSession(null) }
+  const signOut = async () => { const { error } = await supabase?.auth.signOut() || {}; if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }; setSession(null); setAuthOpen(false); setRunMessage('Signed out. Account data is no longer shown.') }
   const chartPoints = useMemo(() => {
     const values = tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number).filter(Number.isFinite).slice(-80)
     if (values.length < 2) return [50, 50]
@@ -336,7 +356,7 @@ export default function App() {
           </div>
           <section className="panel sequence-panel"><div className="panel-heading"><div><div className="panel-kicker">TEST INPUT</div><h2>Tick sequence</h2></div><button className="text-action" onClick={() => setTickSequence(sampleTicks)}>Load sample values</button></div><p className="sequence-help">Enter numeric values separated by commas or spaces. The engine checks each eligible observation window, then measures directional follow-through after the configured duration using later values in the supplied sample.</p><textarea className="tick-input" value={tickSequence} onChange={e => setTickSequence(e.target.value)} rows={3} spellCheck={false}/><div className="sequence-foot"><span>{tickSequence.split(/[，,\s]+/).filter(Boolean).length} values entered</span><span>Flat moves are ignored · No future prediction</span></div></section>
           <div className="lower-grid"><section className="panel history-panel"><div className="panel-heading"><div><div className="panel-kicker">LATEST ACTIVITY</div><h2>Rule test history</h2></div><div className="history-actions"><button className="text-action" onClick={exportHistory} disabled={!tests.length}><Download size={13}/> Export CSV</button><button className="text-action" onClick={() => setActiveTab('Trade history')}>View all <ChevronRight size={14}/></button></div></div>{tests.length ? <div className="trade-table"><div className="trade-row trade-header"><span>RESULT</span><span>DIRECTION</span><span>MATCH</span><span>MOVES</span><span>TIME</span></div>{(activeTab === 'Trade history' ? tests : tests.slice(0,6)).map(test => <div className="trade-row" key={test.id}><span className="trade-outcome"><span className={test.result === 'signal' ? 'win-dot' : 'loss-dot'}/>{test.result === 'signal' ? 'Rule match' : 'No signal'}<small>{test.evaluatedSignals} signals · {test.favorableSignals}/{test.resolvedSignals} follow-through</small></span><span>{test.direction === 'rise' ? 'Rise' : 'Fall'}</span><span>{test.directionalPercent}%</span><span>{test.movesChecked}</span><span>{test.time}</span></div>)}</div> : <div className="empty-state"><div className="empty-icon"><BarChart3 size={20}/></div><strong>No tests run yet</strong><span>{session ? 'Your saved tests will appear here.' : 'Sign in to save test history across devices.'}</span></div>}{activeTab === 'Trade history' && historyHasMore && <button className="button button-secondary" onClick={loadMoreHistory} disabled={historyLoadingMore}>{historyLoadingMore ? 'Loading…' : 'Load older tests'}</button>}</section>
-            <section className="panel saved-panel"><div className="panel-heading"><div><div className="panel-kicker">YOUR CONFIGURATIONS</div><h2>Saved strategies</h2></div><button className="icon-btn" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={17}/></button></div>{strategies.length ? strategies.slice(0,4).map(item => <button className="saved-strategy" key={item.id} onClick={() => {setStrategy(item);setActiveTab('Strategy builder')}}><div className="saved-strategy-icon"><Code2 size={16}/></div><div><strong>{item.name}</strong><small>{item.direction.toUpperCase()} · {item.tickWindow} moves · {item.threshold}%</small></div><ChevronRight size={15}/></button>) : <div className="empty-state compact"><div className="empty-icon"><BookOpen size={19}/></div><strong>No saved strategies</strong><span>Save your configuration to keep it here.</span></div>}<button className="new-strategy-link" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={14}/> Create a strategy</button></section></div>
+            <section className="panel saved-panel"><div className="panel-heading"><div><div className="panel-kicker">YOUR CONFIGURATIONS</div><h2>Saved strategies</h2></div><button className="icon-btn" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={17}/></button></div>{strategies.length ? strategies.slice(0,4).map(item => <button className="saved-strategy" key={item.id} onClick={() => {setStrategy(item);setActiveTab('Strategy builder')}}><div className="saved-strategy-icon"><Code2 size={16}/></div><div><strong>{item.name}</strong><small>{item.direction.toUpperCase()} · {item.tickWindow} moves · {item.threshold}%</small></div><button className="icon-btn saved-delete" title={`Delete ${item.name}`} aria-label={`Delete ${item.name}`} onClick={event => {event.stopPropagation();void deleteStrategy(item)}}><Trash2 size={14}/></button><ChevronRight size={15}/></button>) : <div className="empty-state compact"><div className="empty-icon"><BookOpen size={19}/></div><strong>No saved strategies</strong><span>Save your configuration to keep it here.</span></div>}<button className="new-strategy-link" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={14}/> Create a strategy</button></section></div>
           <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>
         </div>
       </main>
