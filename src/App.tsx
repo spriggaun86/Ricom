@@ -55,7 +55,7 @@ export default function App() {
   const [strategies, setStrategies] = useState<Strategy[]>([])
   const [tests, setTests] = useState<TestRecord[]>([])
   const [historyHasMore, setHistoryHasMore] = useState(false)
-  const [historyLoadedCount, setHistoryLoadedCount] = useState(0)
+  const [historyCursor, setHistoryCursor] = useState<{ createdAt: string; id: string } | null>(null)
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false)
   const [sessionTestCount, setSessionTestCount] = useState(0)
   const [tickSequence, setTickSequence] = useState(sampleTicks)
@@ -72,7 +72,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (supabase && !session?.user) { setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryLoadedCount(0) }
+    if (supabase && !session?.user) { setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryCursor(null) }
   }, [session])
 
   useEffect(() => {
@@ -83,14 +83,14 @@ export default function App() {
     setStrategies([])
     setStrategy(starter)
     setHistoryHasMore(false)
-    setHistoryLoadedCount(0)
+    setHistoryCursor(null)
     setSessionTestCount(0)
     const loadTests = async () => {
-      const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).range(0, 99)
+      const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
       if (!alive) return
       if (error) { setRunMessage(`Could not load test history: ${error.message}`); return }
       setHistoryHasMore((data || []).length === 100)
-      setHistoryLoadedCount((data || []).length)
+      setHistoryCursor(data?.length ? { createdAt: data[data.length - 1].created_at, id: data[data.length - 1].id } : null)
       setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, threshold: row.threshold, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), createdAt: row.created_at, tickValues: row.tick_values, evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0, favorableSignals: row.favorable_signals || 0 })))
     }
     void loadTests()
@@ -235,9 +235,11 @@ export default function App() {
   const loadMoreHistory = async () => {
     if (!supabase || !session?.user || historyLoadingMore || !historyHasMore) return
     setHistoryLoadingMore(true)
-    const from = historyLoadedCount
+    const cursor = historyCursor
+    if (!cursor) { setHistoryHasMore(false); setHistoryLoadingMore(false); return }
     const { data, error } = await supabase.from('strategy_rule_tests').select('*')
-      .order('created_at', { ascending: false }).range(from, from + 99)
+      .or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
     if (error) {
       setRunMessage(`Could not load older test history: ${error.message}`)
     } else {
@@ -249,7 +251,7 @@ export default function App() {
         favorableSignals: row.favorable_signals || 0,
       })) as TestRecord[]
       setTests(current => [...current, ...older])
-      setHistoryLoadedCount(current => current + older.length)
+      if (data?.length) setHistoryCursor({ createdAt: data[data.length - 1].created_at, id: data[data.length - 1].id })
       setHistoryHasMore(older.length === 100)
     }
     setHistoryLoadingMore(false)
