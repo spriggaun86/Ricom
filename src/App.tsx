@@ -81,9 +81,15 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (supabase && !session?.user) { setTests([]); setSessionTestCount(0) }
+  }, [session])
+
+  useEffect(() => {
     const client = supabase
     if (!client || !session?.user) return
     let alive = true
+    setTests([])
+    setSessionTestCount(0)
     const loadTests = async () => {
       const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).limit(100)
       if (!alive) return
