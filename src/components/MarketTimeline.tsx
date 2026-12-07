@@ -56,7 +56,7 @@ export default function MarketTimeline() {
     return ()=>{alive=false;if(retry)clearTimeout(retry);socket?.close()}
   },[symbol])
   const values=ticks.map(t=>t.quote)
-  const min=Math.min(...values),max=Math.max(...values)
+  const min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):0
   const points=values.map((v,i)=>`${values.length<2?0:i/(values.length-1)*100},${max===min?50:92-(v-min)/(max-min)*84}`).join(' ')
   const current=ticks[ticks.length-1]
   const previous=ticks[ticks.length-2]
