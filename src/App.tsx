@@ -37,11 +37,12 @@ const starter: Strategy = {
   direction: 'rise', stake: 1, duration: 5, tickWindow: 10, threshold: 60,
   maxStake: 5, maxTestsPerSession: 20,
 }
-const sampleTicks = '100, 101, 102, 101, 103, 104, 103, 105, 106, 107, 106, 108, 109, 110, 109, 111, 112, 113, 112, 114, 115'
+const sampleTicks = '100, 98, 99, 97, 98, 99, 98, 100, 102, 103, 105, 107, 106, 105, 106, 107, 105, 103, 101, 103, 104, 106, 107, 106, 105, 103, 105, 104, 106, 107, 106, 107, 109, 110, 109, 110'
 
 function evaluateSequence(raw: string, windowSize: number, duration: number, direction: 'rise' | 'fall', threshold: number) {
   const values = raw.split(/[，,\s]+/).filter(Boolean).map(Number)
   if (values.some(value => !Number.isFinite(value))) return { error: 'Use numbers separated by commas or spaces.' }
+  if (values.length > 5000) return { error: 'A test sequence can contain at most 5,000 values.' }
   if (values.length < windowSize + 1) return { error: `Enter at least ${windowSize + 1} tick values for this observation window.` }
   const recent = values.slice(-(windowSize + 1))
   let directionalMoves = 0
@@ -192,7 +193,7 @@ export default function App() {
       result: evaluation.signal ? 'signal' : 'no-signal',
       directionalPercent: evaluation.percent, movesChecked: evaluation.directionalMoves,
       time: new Date().toLocaleString(),
-      tickValues: tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number).slice(-(strategy.tickWindow + 1)),
+      tickValues: tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number),
       evaluatedSignals: evaluation.evaluatedSignals,
       resolvedSignals: evaluation.resolvedSignals,
       favorableSignals: evaluation.favorableSignals,
