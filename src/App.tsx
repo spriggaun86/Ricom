@@ -28,6 +28,7 @@ type TestRecord = {
   directionalPercent: number
   movesChecked: number
   time: string
+  createdAt: string
   tickValues: number[]
   evaluatedSignals: number
   resolvedSignals: number
@@ -127,7 +128,7 @@ export default function App() {
       if (error) { setRunMessage(`Could not load test history: ${error.message}`); return }
       setHistoryHasMore((data || []).length === 100)
       setHistoryLoadedCount((data || []).length)
-      setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, threshold: row.threshold, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), tickValues: row.tick_values, evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0, favorableSignals: row.favorable_signals || 0 })))
+      setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, threshold: row.threshold, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), createdAt: row.created_at, tickValues: row.tick_values, evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0, favorableSignals: row.favorable_signals || 0 })))
     }
     void loadTests()
     const load = async () => {
@@ -219,6 +220,7 @@ export default function App() {
       result: evaluation.signal ? 'signal' : 'no-signal',
       directionalPercent: evaluation.percent, movesChecked: evaluation.directionalMoves,
       time: new Date().toLocaleString(),
+      createdAt: new Date().toISOString(),
       tickValues: tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number),
       evaluatedSignals: evaluation.evaluatedSignals,
       resolvedSignals: evaluation.resolvedSignals,
@@ -250,7 +252,7 @@ export default function App() {
     if (!tests.length) return
     const headers = ['created_at','direction','threshold_percent','latest_window_match_percent','result','moves_checked','evaluated_signals','resolved_signals','favorable_signals','tick_values']
     const rows = tests.map(test => [
-      test.time, test.direction, test.threshold, test.directionalPercent, test.result,
+      test.createdAt, test.direction, test.threshold, test.directionalPercent, test.result,
       test.movesChecked, test.evaluatedSignals, test.resolvedSignals, test.favorableSignals,
       JSON.stringify(test.tickValues),
     ].map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
@@ -279,7 +281,7 @@ export default function App() {
       const older = (data || []).map((row: any) => ({
         id: row.id, direction: row.direction, threshold: row.threshold, result: row.result,
         directionalPercent: row.matching_percent, movesChecked: row.moves_checked,
-        time: new Date(row.created_at).toLocaleString(), tickValues: row.tick_values,
+        time: new Date(row.created_at).toLocaleString(), createdAt: row.created_at, tickValues: row.tick_values,
         evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0,
         favorableSignals: row.favorable_signals || 0,
       })) as TestRecord[]
