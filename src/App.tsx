@@ -4,7 +4,7 @@ import {
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
   Crosshair, FlaskConical, LayoutDashboard, LogOut, Menu, Play,
   Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal,
-  TrendingUp, Wallet, X, Zap, Square
+  TrendingUp, X, Zap, Square
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
