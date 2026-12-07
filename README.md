@@ -18,7 +18,7 @@ Ricom is a strategy-building and analysis workspace. The first release is delibe
 - Session test limits and manual stop/reset controls
 - Warm charcoal and amber interface with restrained blue, purple, and green accents
 
-The rule tester counts directional moves in the selected observation window and checks whether the chosen direction meets the configured percentage threshold. A match is only a rule-condition match. It is not a forecast, a winning trade, or evidence of profitability.
+The rule tester counts directional moves in each observation window, checks the configured threshold, and measures whether later values in the same supplied sequence moved in the selected direction after the configured duration. These are historical sample observations only. They are not forecasts, broker trades, or evidence of future profitability.
 
 Guest tests stay in the current browser session. Signed-in test history is stored in Supabase and protected by Row Level Security.
 
