@@ -12,3 +12,19 @@
 
 
 .market-status{display:flex;align-items:center;gap:6px;font:8px 'DM Mono';letter-spacing:.6px;color:#b5a18e}.market-status.live{color:#79c99a}.market-status.offline{color:#e98278}.market-toolbar{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-top:17px}.market-toolbar label{display:grid;gap:6px;font:8px 'DM Mono';color:#a18e7e;flex:1}.market-toolbar select{height:35px;max-width:340px;width:100%;background:#120e0c;border:1px solid #493629;border-radius:6px;color:#f0e4d8;padding:0 10px;font:10px Manrope,sans-serif}.market-type{font:8px 'DM Mono';color:#c7ad92;border:1px solid #493629;border-radius:5px;padding:7px 9px}.market-price{display:flex;align-items:baseline;gap:12px;margin-top:16px}.market-price strong{font:24px 'DM Mono';color:#f2e9df;letter-spacing:-1px}.market-price span{font:10px 'DM Mono'}.market-chart{height:220px;margin-top:12px}.market-error{font-size:9px;color:#e99a8b;margin:10px 0 0}.market-disclaimer{font-size:8px;line-height:1.6;color:#907d6b;margin:12px 0 0}.market-timeline{min-width:0}.market-chart .chart-svg{height:calc(100% - 16px)}@media(max-width:620px){.market-toolbar{align-items:stretch;flex-direction:column}.market-toolbar select{max-width:none}.market-chart{height:175px}.market-price strong{font-size:20px}}
+
+/* Stable app shell: navigation changes the page content, not document scroll. */
+.main-area{height:100vh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.topbar{flex:0 0 66px}
+.content-wrap{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.dashboard-grid.builder-only{grid-template-columns:minmax(0,1fr)}
+.dashboard-grid.builder-only .builder-panel{max-width:760px;width:100%;justify-self:start}
+.lower-grid.history-only{grid-template-columns:minmax(0,1fr)}
+.history-panel.history-full{width:100%;min-width:0}
+.contract-info{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border:1px solid #493629;border-radius:7px;background:#17120f}
+.contract-info>div{display:grid;gap:4px;min-width:0}
+.contract-info strong{font-size:9px;color:#e8d7c5}
+.contract-info span,.contract-info small{font-size:8px;color:#a18e7e;line-height:1.5}
+.contract-info small{text-align:right}
+@media(max-width:900px){.main-area{height:100dvh}.topbar{flex-basis:58px}}
+@media(max-width:620px){.contract-info{align-items:flex-start;flex-direction:column}.contract-info small{text-align:left}.dashboard-grid.builder-only .builder-panel{max-width:none}}
