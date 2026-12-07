@@ -15,6 +15,7 @@ Ricom is a strategy-building and analysis workspace. The first release is delibe
 - Configurable Rise/Fall rule with an observation window and directional threshold
 - Deterministic testing against tick values entered by the user
 - Persistent, account-scoped rule-test history for signed-in users
+- CSV export of test history and the tick sequences used
 - Session test limits and manual stop/reset controls
 - Warm charcoal and amber interface with restrained blue, purple, and green accents
 
