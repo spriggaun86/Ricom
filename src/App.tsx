@@ -91,6 +91,7 @@ export default function App() {
   const [strategies, setStrategies] = useState<Strategy[]>([])
   const [tests, setTests] = useState<TestRecord[]>([])
   const [historyHasMore, setHistoryHasMore] = useState(false)
+  const [historyLoadedCount, setHistoryLoadedCount] = useState(0)
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false)
   const [sessionTestCount, setSessionTestCount] = useState(0)
   const [tickSequence, setTickSequence] = useState(sampleTicks)
@@ -107,7 +108,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (supabase && !session?.user) { setTests([]); setSessionTestCount(0); setHistoryHasMore(false) }
+    if (supabase && !session?.user) { setTests([]); setSessionTestCount(0); setHistoryHasMore(false); setHistoryLoadedCount(0) }
   }, [session])
 
   useEffect(() => {
@@ -121,6 +122,7 @@ export default function App() {
       if (!alive) return
       if (error) { setRunMessage(`Could not load test history: ${error.message}`); return }
       setHistoryHasMore((data || []).length === 100)
+      setHistoryLoadedCount((data || []).length)
       setTests((data || []).map((row: any) => ({ id: row.id, direction: row.direction, threshold: row.threshold, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), tickValues: row.tick_values, evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0, favorableSignals: row.favorable_signals || 0 })))
     }
     void loadTests()
@@ -245,7 +247,7 @@ export default function App() {
   const loadMoreHistory = async () => {
     if (!supabase || !session?.user || historyLoadingMore || !historyHasMore) return
     setHistoryLoadingMore(true)
-    const from = tests.length
+    const from = historyLoadedCount
     const { data, error } = await supabase.from('strategy_rule_tests').select('*')
       .order('created_at', { ascending: false }).range(from, from + 99)
     if (error) {
@@ -259,6 +261,7 @@ export default function App() {
         favorableSignals: row.favorable_signals || 0,
       })) as TestRecord[]
       setTests(current => [...current, ...older])
+      setHistoryLoadedCount(current => current + older.length)
       setHistoryHasMore(older.length === 100)
     }
     setHistoryLoadingMore(false)
