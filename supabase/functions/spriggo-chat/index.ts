@@ -41,9 +41,7 @@ Deno.serve(async (req: Request) => {
         name: String(raw.strategy?.name ?? "Current strategy").slice(0, 80),
         ruleType: ["ema-cross", "rsi-reversal", "breakout", "candle-streak"].includes(raw.strategy?.ruleType) ? raw.strategy.ruleType : "ema-cross",
         direction: raw.strategy?.direction === "fall" ? "fall" : "rise",
-        duration: Math.min(100, Math.max(1, Number(raw.strategy?.duration) || 5)),
-        tickWindow: Math.min(200, Math.max(1, Number(raw.strategy?.tickWindow) || 10)),
-        threshold: Math.min(100, Math.max(0, Number(raw.strategy?.threshold) || 60)),
+        duration: Math.min(10, Math.max(1, Number(raw.strategy?.duration) || 3)),
         stake: Math.min(1000, Math.max(0, Number(raw.strategy?.stake) || 0)),
       },
     };
