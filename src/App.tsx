@@ -180,7 +180,7 @@ export default function App() {
       setRunMessage('Saved in this browser session. Sign in to sync across devices.')
       return
     }
-    const payload = { user_id: session.user.id, name: strategy.name.trim(), broker: 'deriv', market: strategy.market, config, updated_at: new Date().toISOString() }
+    const payload = { user_id: session.user.id, name: strategy.name.trim(), broker: 'deriv', market: runMode === 'live' ? 'Deriv live market data' : 'Demo sample market', config, updated_at: new Date().toISOString() }
     const result = strategy.id !== 'draft' && !strategy.id.startsWith('local-')
       ? await supabase.from('strategies').update(payload).eq('id', strategy.id).select().single()
       : await supabase.from('strategies').insert(payload).select().single()
