@@ -78,6 +78,15 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (!session || !awaitingEmailOtp) return
+    setAwaitingEmailOtp(false)
+    setEmailOtp('')
+    setPassword('')
+    setAuthOpen(false)
+    setAuthMessage('Email confirmed. Your Ricom account is ready.')
+  }, [session, awaitingEmailOtp])
+
+  useEffect(() => {
     if (supabase && !session?.user) { setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryCursor(null) }
   }, [session])
 
@@ -307,7 +316,11 @@ export default function App() {
       return
     }
     const result = authMode === 'signup'
-      ? await supabase.auth.signUp({ email, password })
+      ? await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        })
       : await supabase.auth.signInWithPassword({ email, password })
     setAuthBusy(false)
     if (result.error) { setAuthMessage(result.error.message); return }
