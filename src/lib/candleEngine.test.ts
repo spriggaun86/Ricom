@@ -1,27 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { buildCandles, evaluateCandleStrategy } from './candleEngine'
-
-describe('candle strategy engine', () => {
-  it('aggregates observations into OHLC candles', () => {
-    expect(buildCandles([10, 12, 9, 11, 14, 13], 3)).toEqual([
-      { open: 10, high: 12, low: 9, close: 9 },
-      { open: 9, high: 14, low: 9, close: 13 },
-    ])
-  })
-  it('detects a three-candle rising streak', () => {
-    const prices = Array.from({ length: 36 }, (_, i) => 100 + i * 0.5)
-    const result = evaluateCandleStrategy(prices, 'candle-streak', 'rise', 2)
-    expect('error' in result).toBe(false)
-    if (!('error' in result)) expect(result.signal).toBe(true)
-  })
-  it('detects an upside range breakout', () => {
-    const prices = Array.from({ length: 60 }, (_, i) => i < 45 ? 100 + Math.sin(i) : 105 + (i - 45) * 1.4)
-    const result = evaluateCandleStrategy(prices, 'breakout', 'rise', 2)
-    expect('error' in result).toBe(false)
-    if (!('error' in result)) expect(result.signal).toBe(true)
-  })
-  it('rejects too little history instead of inventing a signal', () => {
-    const result = evaluateCandleStrategy([1, 2, 3], 'ema-cross', 'rise')
-    expect('error' in result).toBe(true)
-  })
+import {describe,expect,it} from 'vitest'
+import {buildCandles,evaluateCandleStrategy} from './candleEngine'
+describe('candle strategy engine',()=>{
+ it('aggregates observations into OHLC candles',()=>{expect(buildCandles([10,12,9,11,14,13],3)).toEqual([{open:10,high:12,low:9,close:9},{open:9,high:14,low:9,close:13}])})
+ it('detects rising three-candle momentum',()=>{const r=evaluateCandleStrategy(Array.from({length:36},(_,i)=>100+i*.5),'candle-streak','rise',2);expect('error'in r).toBe(false);if(!('error'in r))expect(r.signal).toBe(true)})
+ it('detects upside range breakout',()=>{const r=evaluateCandleStrategy(Array.from({length:90},(_,i)=>i<60?100+Math.sin(i):105+(i-60)*1.4),'breakout','rise',2);expect('error'in r).toBe(false);if(!('error'in r))expect(r.signal).toBe(true)})
+ it('requires adequate history for slow indicators',()=>{expect('error'in evaluateCandleStrategy([1,2,3],'ema-cross','rise')).toBe(true)})
+ it('supports all twelve implemented strategy rules',()=>{const prices=Array.from({length:360},(_,i)=>100+Math.sin(i/5)*3+i*.015);const rules=['ema-cross','rsi-reversal','breakout','candle-streak','sma-cross','macd-cross','bollinger-reversal','stochastic-reversal','atr-breakout','inside-bar','engulfing','donchian-midline'] as const;for(const rule of rules){const result=evaluateCandleStrategy(prices,rule,'rise',3);expect('error'in result,rule).toBe(false)}})
+ it('rejects non-positive or invalid prices',()=>{expect('error'in evaluateCandleStrategy([1,0,2],'rsi-reversal','rise')).toBe(true)})
 })
