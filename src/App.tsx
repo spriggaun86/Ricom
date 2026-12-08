@@ -233,7 +233,7 @@ export default function App() {
     const record: TestRecord = {
       id: crypto.randomUUID(), direction: strategy.direction, threshold: strategy.threshold,
       result: evaluation.signal ? 'signal' : 'no-signal',
-      directionalPercent: evaluation.percent, movesChecked: evaluation.directionalMoves,
+      directionalPercent: evaluation.percent, movesChecked: evaluation.candlesChecked,
       time: new Date().toLocaleString(),
       createdAt: new Date().toISOString(),
       tickValues: prices,
