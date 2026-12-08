@@ -161,3 +161,6 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .paper-disclaimer{margin:14px 0 0;text-align:center}
 @media(max-width:900px){.paper-trade-layout{grid-template-columns:1fr}.paper-wallet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.paper-wallet-grid{gap:7px}.paper-wallet-card{padding:11px}.paper-wallet-card strong{font-size:18px}.paper-order-panel,.paper-positions-panel{padding:13px}.paper-position-values{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.paper-execution-buttons{grid-template-columns:1fr 1fr}}
+
+.dashboard-grid.paper-grid{grid-template-columns:minmax(0,1fr)}
+.paper-grid .paper-desk{grid-column:1/-1}
