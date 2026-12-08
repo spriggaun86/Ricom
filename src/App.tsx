@@ -372,8 +372,6 @@ export default function App() {
             ruleType: strategy.ruleType,
             direction: strategy.direction,
             duration: strategy.duration,
-            tickWindow: strategy.tickWindow,
-            threshold: strategy.threshold,
             stake: strategy.stake,
           },
         },
