@@ -36,7 +36,7 @@ export default function MarketTimeline({ onTicksChange }: { onTicksChange?: (tic
             const list=(data.active_symbols||[]) as SymbolItem[]
             setSymbols(list)
             if(!list.some(item=>item.symbol===symbol)){
-              const first=list.find(item=>item.market==='synthetic_index')||list.find(item=>item.market==='forex')
+              const first=list.find(item=>item.market==='synthetic_index')||list.find(item=>item.market==='forex')||list[0]
               if(first)setSymbol(first.symbol)
             }
           }
@@ -45,13 +45,8 @@ export default function MarketTimeline({ onTicksChange }: { onTicksChange?: (tic
             const times=data.history.times||[]
             const historyTicks=prices.map((quote:number,i:number)=>({quote:Number(quote),epoch:Number(times[i])})).slice(-180)
             setTicks(historyTicks)
-            onTicksChange?.(historyTicks.map(tick=>tick.quote))
           }
-          if(data.msg_type==='tick'&&data.tick)setTicks(current=>{
-            const next=[...current,{quote:Number(data.tick.quote),epoch:Number(data.tick.epoch)}].slice(-180)
-            onTicksChange?.(next.map(tick=>tick.quote))
-            return next
-          })
+          if(data.msg_type==='tick'&&data.tick)setTicks(current=>[...current,{quote:Number(data.tick.quote),epoch:Number(data.tick.epoch)}].slice(-180))
           if(data.msg_type==='contracts_for'&&data.contracts_for)setContracts((data.contracts_for.available||[]) as ContractItem[])
           if(data.msg_type==='tick')setStatus('live')
         }catch{setError('Could not read market response')}
@@ -65,6 +60,8 @@ export default function MarketTimeline({ onTicksChange }: { onTicksChange?: (tic
     connect()
     return ()=>{alive=false;if(retry)window.clearTimeout(retry);socket?.close()}
   },[symbol,onTicksChange])
+  useEffect(()=>{ onTicksChange?.(ticks.map(tick=>tick.quote)) },[ticks,onTicksChange])
+
   const values=ticks.map(t=>t.quote).filter(Number.isFinite)
   const min=values.length?Math.min(...values):0
   const max=values.length?Math.max(...values):0
