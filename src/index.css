@@ -188,3 +188,10 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .report-indicator{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 2px;border-bottom:1px solid #493426;margin-bottom:10px}
 .report-indicator span{font-size:10px;color:#a98e73}.report-indicator strong{font-size:10px;color:#e7c39e;text-align:right}
 @media(max-width:650px){.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.report-indicator{align-items:flex-start;flex-direction:column}.report-indicator strong{text-align:left}}
+
+
+.market-insights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.market-insights>div{display:grid;gap:6px;padding:11px;border:1px solid #493426;border-radius:8px;background:#17100b;min-width:0}
+.market-insights small{font:8px 'DM Mono';letter-spacing:.35px;color:#a98d72}
+.market-insights strong{font-size:11px;color:#ead7c3;overflow-wrap:anywhere}
+@media(max-width:620px){.market-insights{grid-template-columns:repeat(2,minmax(0,1fr))}}
