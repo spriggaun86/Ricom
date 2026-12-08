@@ -354,7 +354,7 @@ export default function App() {
         <nav>{nav.map(item => <button key={item.label} className={`nav-item ${activeTab === item.label ? 'active' : ''}`} onClick={() => { setActiveTab(item.label); setMobileNav(false) }}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
         <div className="sidebar-bottom">
           <div className="security-card"><div className="security-icon"><ShieldCheck size={17}/></div><div><strong>Simulation mode</strong><small>No broker execution</small></div><span className="status-dot"/></div>
-          <button className="nav-item" onClick={() => setRunMessage('Settings will be added after the simulation engine is verified.')}><Settings2 size={17}/>Settings</button>
+          <button className={`nav-item ${activeTab === 'Settings' ? 'active' : ''}`} onClick={() => { setActiveTab('Settings'); setMobileNav(false) }}><Settings2 size={17}/>Settings</button>
           <div className="profile-row"><div className="profile-avatar">{session?.user?.email?.[0]?.toUpperCase() || 'G'}</div><div className="profile-info"><strong>{session?.user?.email?.split('@')[0] || 'Guest user'}</strong><small>{isAdmin ? 'Administrator · Full access' : session ? 'Account connected' : 'Local preview'}</small></div>{session ? <button className="icon-btn" title="Sign out" onClick={signOut}><LogOut size={16}/></button> : <button className="icon-btn" title="Sign in" onClick={() => setAuthOpen(true)}><ChevronRight size={17}/></button>}</div>
         </div>
       </aside>
@@ -363,7 +363,7 @@ export default function App() {
         <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={() => setMobileNav(true)}><Menu size={19}/></button><span className="breadcrumb">Workspace</span><ChevronRight size={14}/><strong>{activeTab}</strong></div><div className="topbar-right"><div className="live-indicator"><span/>SYSTEM OPERATIONAL</div><button className="icon-btn" title="Help" onClick={() => setRunMessage('Ricom tests your rule against the tick values you provide. It does not forecast markets.')}><CircleHelp size={17}/></button><button className="top-avatar" onClick={() => setAuthOpen(true)}>{session?.user?.email?.[0]?.toUpperCase() || 'G'}</button></div></header>
         <div className="content-wrap">
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>YOUR STRATEGY WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Strategy command centre' : activeTab}</h1><p>{activeTab === 'Plans & billing' ? 'Manage your Ricom plan and payment preferences.' : 'Build your rules. Test sample data. Inspect what the rules actually detect.'}</p></div>{(activeTab === 'Overview' || activeTab === 'Strategy builder') && <div className="heading-actions"><span className="demo-pill"><span/> TEST ENVIRONMENT</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div>}</div>
-          <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Plans & billing' ? 'Payments are not live yet' : 'Offline rule testing only'}</strong><span>{activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : 'Ricom evaluates the tick sequence entered below. It does not connect to a broker, place trades, or predict future prices.'}</span></div></div>
+          <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Plans & billing' ? 'Payments are not live yet' : runMode === 'live' ? 'Live market data · no broker execution' : 'Demo simulation mode'}</strong><span>{activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : runMode === 'live' ? 'Ricom reads public Deriv market prices and tests historical observations only. It does not place trades or access a trading account.' : 'Ricom tests your sample data locally. Switch to Live Market Data to analyse recent Deriv prices.'}</span></div></div>
           {activeTab === 'Admin console' ? (
             <section className="billing-page">
               <div className="billing-summary panel">
@@ -405,6 +405,24 @@ export default function App() {
                   <div className="payment-method"><CreditCard size={20}/><div><strong>Bank cards</strong><small>Visa and Mastercard through Flutterwave checkout</small></div></div>
                 </div>
                 <p className="billing-footnote">Flutterwave is the planned primary provider. Pesapal can be added as an alternative later. A separate M-Pesa Till is not normally needed when using a provider's hosted M-Pesa checkout. Live payments require approved merchant onboarding, verified ownership and secure server-side payment confirmation.</p>
+              </section>
+            </section>
+          ) : activeTab === 'Settings' ? (
+            <section className="billing-page settings-page">
+              <section className="panel payment-panel">
+                <div className="panel-heading"><div><div className="panel-kicker">ACCOUNT PREFERENCES</div><h2>Workspace settings</h2></div><Settings2 size={19}/></div>
+                <div className="settings-row"><span>Signed-in account</span><strong>{session?.user?.email || 'Guest session'}</strong></div>
+                <div className="settings-row"><span>Account status</span><strong>{session ? 'Connected to Supabase' : 'Local guest mode'}</strong></div>
+                <div className="field-group"><label>DEFAULT SIMULATION MODE</label><div className="mode-switch"><button className={runMode === 'demo' ? 'active' : ''} onClick={() => setRunMode('demo')}>Demo mode</button><button className={runMode === 'live' ? 'active' : ''} onClick={() => setRunMode('live')}>Live market data</button></div><small className="field-hint">Live market data is read-only. Real-money order execution is not available.</small></div>
+              </section>
+              <section className="panel payment-panel">
+                <div className="panel-heading"><div><div className="panel-kicker">MARKET CONNECTION</div><h2>Deriv public data feed</h2></div><Radio size={19}/></div>
+                <p className="billing-footnote">Ricom can load active Deriv symbols, historical ticks, live price updates and available contract types. Markets are selected individually; availability depends on the symbols Deriv currently publishes.</p>
+                <p className="billing-footnote">This connection is read-only. It does not sign in to Deriv, request a trade proposal, place an order or handle customer funds.</p>
+              </section>
+              <section className="panel payment-panel">
+                <div className="panel-heading"><div><div className="panel-kicker">SECURITY</div><h2>Account protection</h2></div><ShieldCheck size={19}/></div>
+                <p className="billing-footnote">Use a unique password and keep your sign-in details private. Email verification depends on the Supabase confirmation template and configured SMTP provider.</p>
               </section>
             </section>
           ) : (
