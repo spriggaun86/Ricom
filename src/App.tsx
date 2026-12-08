@@ -477,7 +477,7 @@ export default function App() {
             <div className="stat-card"><div className="stat-top"><span>NO SIGNAL</span><Activity size={17}/></div><div className="stat-value">{noSignalCount}</div><div className="stat-foot"><span>Below threshold</span><span>Rule test results</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>SAMPLE FOLLOW-THROUGH</span><TrendingUp size={17}/></div><div className="stat-value">{followThrough === null ? '—' : followThrough}<small>{followThrough === null ? '' : '%'}</small></div><div className="stat-foot"><span>{evaluatedSignals} signals tested · {favorableSignals}/{resolvedSignals} moved as selected</span><span>Supplied data only</span></div></div>
           </section>}
-          {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''}`}>
+          {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''}`}>
             <MarketTimeline onTicksChange={setMarketTicks} />
             {activeTab === 'Paper trading' && <PaperTradingDesk price={marketTicks.length ? marketTicks[marketTicks.length - 1] : null} />}
             {activeTab === 'Simulation lab' && <CandleChart prices={runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)} />}
