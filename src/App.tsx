@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen,
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, Bot, Send, Sparkles,
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
   Crosshair, CreditCard, Download, FlaskConical, LayoutDashboard, LogOut, Menu, Play, Smartphone,
   Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal, Trash2,
@@ -71,6 +71,10 @@ export default function App() {
   const [subscription, setSubscription] = useState<any>(null)
   const [subscriptionLoading, setSubscriptionLoading] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [assistantInput, setAssistantInput] = useState('')
+  const [assistantBusy, setAssistantBusy] = useState(false)
+  const [assistantMessages, setAssistantMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([])
 
   useEffect(() => {
     if (!supabase) return
@@ -344,6 +348,45 @@ export default function App() {
   }
   const signOut = async () => { const { error } = await supabase?.auth.signOut() || {}; if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }; setSession(null); setAuthOpen(false); setRunMessage('Signed out. Account data is no longer shown.') }
 
+  const handleAssistantSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const message = assistantInput.trim()
+    if (!message || assistantBusy) return
+    if (!supabase || !session?.user) {
+      setAssistantMessages(current => [...current, { role: 'assistant', content: 'Please sign in to use Spriggo AI.' }])
+      setAssistantOpen(true)
+      return
+    }
+    setAssistantInput('')
+    setAssistantMessages(current => [...current, { role: 'user', content: message }])
+    setAssistantBusy(true)
+    const { data, error } = await supabase.functions.invoke('spriggo-chat', {
+      body: {
+        message,
+        context: {
+          mode: runMode === 'live' ? 'live market data' : 'demo',
+          market: strategy.market,
+          latestPrice: marketTicks.length ? marketTicks[marketTicks.length - 1] : null,
+          recentObservations: marketTicks.slice(-12),
+          strategy: {
+            name: strategy.name,
+            direction: strategy.direction,
+            duration: strategy.duration,
+            tickWindow: strategy.tickWindow,
+            threshold: strategy.threshold,
+            stake: strategy.stake,
+          },
+        },
+      },
+    })
+    if (error || data?.error) {
+      setAssistantMessages(current => [...current, { role: 'assistant', content: data?.error || error?.message || 'Spriggo AI could not respond. Try again.' }])
+    } else {
+      setAssistantMessages(current => [...current, { role: 'assistant', content: data.answer }])
+    }
+    setAssistantBusy(false)
+  }
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -457,6 +500,28 @@ export default function App() {
           {activeTab !== 'Plans & billing' && <footer className="footer"><span>RICOM <b>STRATEGY LAB</b> <span className="footer-version">v0.2.0</span></span><span><ShieldCheck size={13}/> Offline rule testing · No broker execution</span><span>Designed and built by spriggaun86</span></footer>}
         </div>
       </main>
+      <div className="spriggo-ai">
+        {assistantOpen && <section className="spriggo-panel" aria-label="Spriggo AI assistant">
+          <div className="spriggo-head">
+            <div className="spriggo-avatar"><Sparkles size={16}/></div>
+            <div><strong>Spriggo AI</strong><small>Ricom strategy assistant</small></div>
+            <button className="icon-btn" onClick={() => setAssistantOpen(false)} aria-label="Close Spriggo AI"><X size={17}/></button>
+          </div>
+          <div className="spriggo-messages">
+            {!assistantMessages.length && <div className="spriggo-welcome"><Bot size={23}/><strong>What are we working on?</strong><span>Ask about your strategy rules, market observations or how Ricom works.</span></div>}
+            {assistantMessages.map((item, index) => <div className={`spriggo-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'SPRIGGO AI'}</span><p>{item.content}</p></div>)}
+            {assistantBusy && <div className="spriggo-typing">Spriggo is thinking…</div>}
+          </div>
+          <form className="spriggo-form" onSubmit={handleAssistantSubmit}>
+            <input value={assistantInput} onChange={event => setAssistantInput(event.target.value)} maxLength={1600} placeholder="Ask Spriggo anything…" aria-label="Message Spriggo AI" disabled={assistantBusy}/>
+            <button className="button button-primary" type="submit" disabled={assistantBusy || !assistantInput.trim()} aria-label="Send message"><Send size={15}/></button>
+          </form>
+          <div className="spriggo-disclaimer">Analysis and learning only · No trading or guaranteed predictions</div>
+        </section>}
+        <button className="spriggo-launcher" onClick={() => setAssistantOpen(open => !open)} aria-expanded={assistantOpen}>
+          <Sparkles size={17}/><span>Ask Spriggo</span>
+        </button>
+      </div>
       {authOpen && <div className="modal-backdrop" onClick={() => setAuthOpen(false)}><div className="auth-modal" onClick={e => e.stopPropagation()}><button className="modal-close icon-btn" onClick={() => setAuthOpen(false)}><X size={18}/></button><div className="brand modal-brand"><div className="brand-mark"><Activity size={19}/></div><span>ricom<span className="brand-dot">.</span></span></div><h2>{awaitingEmailOtp ? 'Confirm your email' : authMode === 'signup' ? 'Create your workspace' : 'Welcome back'}</h2><p>{awaitingEmailOtp ? 'Enter the six-digit code we sent to your email address.' : 'Sign in to sync your saved strategy configurations.'}</p><form onSubmit={authenticate}>{awaitingEmailOtp ? <><label>EMAIL CONFIRMATION CODE</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456"/></> : <><label>EMAIL ADDRESS</label><input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/><label>PASSWORD</label><input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters"/></>}<button className="button button-primary auth-submit" disabled={authBusy}>{authBusy ? 'Please wait…' : awaitingEmailOtp ? 'Verify email' : authMode === 'signup' ? 'Create account' : 'Sign in'}</button></form>{authMessage && <div className="auth-message">{authMessage}</div>}{!awaitingEmailOtp && <div className="auth-switch">{authMode === 'signup' ? 'Already have an account?' : 'New to Ricom?'} <button onClick={() => {setAuthMode(authMode === 'signup' ? 'signin' : 'signup');setAuthMessage('')}}>{authMode === 'signup' ? 'Sign in' : 'Create account'}</button></div>}{awaitingEmailOtp && <div className="auth-switch"><button onClick={() => {setAwaitingEmailOtp(false);setEmailOtp('');setAuthMessage('')}}>Back to sign in</button></div>}<small className="auth-note">Account access syncs your strategy settings and plan status.</small></div></div>}
     </div>
   )
