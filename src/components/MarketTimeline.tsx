@@ -67,7 +67,7 @@ export default function MarketTimeline() {
   const change=current&&previous?current.quote-previous.quote:0
   const marketSymbols=symbols.filter(item=>item.market==='synthetic_index'||item.market==='forex')
   const selected=symbols.find(item=>item.symbol===symbol)
-  const decimals=Number.isInteger(selected?.pip)?selected.pip:2
+  const decimals=selected && Number.isInteger(selected.pip) ? selected.pip : 2
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
   return <section className="panel chart-panel market-timeline">
