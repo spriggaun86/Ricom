@@ -28,3 +28,10 @@
 .contract-info small{text-align:right}
 @media(max-width:900px){.main-area{height:100dvh}.topbar{flex-basis:58px}}
 @media(max-width:620px){.contract-info{align-items:flex-start;flex-direction:column}.contract-info small{text-align:left}.dashboard-grid.builder-only .builder-panel{max-width:none}}
+
+.mode-switch{display:flex;gap:8px;margin:12px 0}
+.mode-switch button{flex:1;border:1px solid #493629;background:#17120f;color:#b9a28d;border-radius:7px;padding:10px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.mode-switch button.active{border-color:#d58b4c;background:#2a1d14;color:#f0b77d}
+.live-buffer{padding:16px;border:1px solid #493629;border-radius:8px;background:#17120f;color:#d8b38e;font-size:12px}
+.sequence-panel .builder-actions{margin-top:12px}
+.sequence-panel .run-message{margin-top:10px}
