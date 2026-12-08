@@ -69,6 +69,11 @@ export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTi
   const current=ticks[ticks.length-1]
   const previous=ticks[ticks.length-2]
   const change=current&&previous?current.quote-previous.quote:0
+  const sampleChange=values.length>1?values[values.length-1]-values[0]:0
+  const sampleChangePct=values.length>1&&values[0]!==0?sampleChange/values[0]*100:0
+  const averageTickMove=values.length>1?values.slice(1).reduce((sum,value,index)=>sum+Math.abs(value-values[index]),0)/(values.length-1):0
+  const rangePct=min>0?(max-min)/min*100:0
+  const lastUpdate=current?.epoch?new Date(current.epoch*1000).toLocaleTimeString(): 'Waiting'
   const marketSymbols=symbols
   const selected=symbols.find(item=>item.symbol===symbol)
   useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name})},[selected?.symbol,selected?.display_name,onMarketChange])
@@ -81,6 +86,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTi
     <div className="market-price"><strong>{current?current.quote.toFixed(decimals):'—'}</strong><span className={change>=0?'positive-text':'negative-text'}>{current&&previous?`${change>=0?'+':''}${change.toFixed(decimals)}`:'Waiting for ticks'}</span></div>
     <div className="chart-wrap market-chart"><div className="chart-y-labels"><span>{max?max.toFixed(decimals):'—'}</span><span>{values.length?((max+min)/2).toFixed(decimals):'—'}</span><span>{min?min.toFixed(decimals):'—'}</span></div><svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Live Deriv market price chart"><polyline points={points} fill="none" stroke="#e99a57" strokeWidth="1.7" vectorEffect="non-scaling-stroke"/></svg><div className="chart-x-labels"><span>Oldest</span><span>Recent</span><span>Live</span></div></div>
     <div className="chart-foot"><span><i className="legend-line"/> {ticks.length} price observations</span><span>{selected?.submarket||'Deriv'} · public feed</span></div>
+    <div className="market-insights"><div><small>OBSERVED NET MOVE</small><strong className={sampleChange>=0?'positive-text':'negative-text'}>{sampleChange>=0?'+':''}{sampleChange.toFixed(decimals)} ({sampleChangePct>=0?'+':''}{sampleChangePct.toFixed(2)}%)</strong></div><div><small>OBSERVED RANGE</small><strong>{rangePct.toFixed(2)}%</strong></div><div><small>AVERAGE TICK CHANGE</small><strong>{averageTickMove.toFixed(decimals)}</strong></div><div><small>LAST UPDATE</small><strong>{lastUpdate}</strong></div></div>
     <div className="contract-info"><div><strong>Available Deriv contract types</strong><span>{contractNames.length?contractNames.join(' · '):'Checking available contracts…'}</span></div><small>{binaryContracts.length?`${binaryContracts.length} contract types listed for this market`:'No contract list returned for this symbol'}</small></div>
     {error&&<p className="market-error">{error}. Check your connection or choose another market.</p>}
     <p className="market-disclaimer">Read-only market data and contract availability from Deriv. This does not request quotes or place trades. Only currently active symbols exposed by Deriv are listed.</p>
