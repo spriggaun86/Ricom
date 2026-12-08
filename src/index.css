@@ -35,3 +35,31 @@
 .live-buffer{padding:16px;border:1px solid #493629;border-radius:8px;background:#17120f;color:#d8b38e;font-size:12px}
 .sequence-panel .builder-actions{margin-top:12px}
 .sequence-panel .run-message{margin-top:10px}
+
+
+/* Spriggo AI assistant */
+.spriggo-ai{position:fixed;right:24px;bottom:22px;z-index:25;display:flex;align-items:flex-end;flex-direction:column;gap:10px}
+.spriggo-launcher{height:44px;padding:0 16px;border:1px solid #9b633b;border-radius:24px;background:#e99a57;color:#17100c;display:flex;align-items:center;gap:9px;font-size:11px;font-weight:800;box-shadow:0 8px 28px #0008;cursor:pointer}
+.spriggo-launcher:hover{background:#f3b47c}
+.spriggo-panel{width:min(370px,calc(100vw - 28px));height:min(510px,calc(100dvh - 105px));background:#1b1512;border:1px solid #57402e;border-radius:13px;box-shadow:0 18px 70px #000b;display:flex;flex-direction:column;overflow:hidden}
+.spriggo-head{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid #3b2b21}
+.spriggo-head>div:nth-child(2){display:grid;gap:3px;flex:1}
+.spriggo-head strong{font-size:12px;color:#f1e5d8}
+.spriggo-head small{font-size:9px;color:#a18e7e}
+.spriggo-avatar{height:31px;width:31px;border-radius:9px;background:#34263a;color:#d3bdf1;display:grid;place-items:center}
+.spriggo-messages{flex:1;overflow-y:auto;padding:13px;display:flex;flex-direction:column;gap:12px}
+.spriggo-welcome{margin:auto;max-width:245px;display:flex;align-items:center;flex-direction:column;text-align:center;gap:9px;color:#c9b6a3}
+.spriggo-welcome svg{color:#d7b5e9}
+.spriggo-welcome strong{font-size:13px;color:#f1e5d8}
+.spriggo-welcome span{font-size:10px;line-height:1.6;color:#a18e7e}
+.spriggo-message{max-width:91%;padding:9px 11px;border:1px solid #403128;border-radius:9px;background:#211a16;align-self:flex-start}
+.spriggo-message.user{align-self:flex-end;background:#302319;border-color:#60432d}
+.spriggo-message>span{font:8px 'DM Mono';letter-spacing:.5px;color:#d6a77e}
+.spriggo-message p{margin:5px 0 0;color:#e5d8cc;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.spriggo-typing{font-size:9px;color:#c4a68c;padding:4px}
+.spriggo-form{display:flex;gap:8px;padding:11px;border-top:1px solid #3b2b21}
+.spriggo-form input{flex:1;min-width:0;height:37px;padding:0 11px;border:1px solid #493629;border-radius:7px;background:#120e0c;color:#f0e4d8;font-size:10px;outline:none}
+.spriggo-form input:focus{border-color:#d99a68}
+.spriggo-form .button{width:39px;padding:0}
+.spriggo-disclaimer{padding:0 12px 10px;text-align:center;font-size:8px;color:#8f7b69}
+@media(max-width:620px){.spriggo-ai{right:13px;bottom:13px}.spriggo-panel{height:min(490px,calc(100dvh - 82px))}}
