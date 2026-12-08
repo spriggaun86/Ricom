@@ -5,7 +5,7 @@ type SymbolItem = { symbol: string; display_name: string; market: string; submar
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
 
-export default function MarketTimeline({ onTicksChange }: { onTicksChange?: (ticks: number[]) => void }) {
+export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void }) {
   const [symbols,setSymbols]=useState<SymbolItem[]>([])
   const [symbol,setSymbol]=useState('1HZ100V')
   const [ticks,setTicks]=useState<Tick[]>([])
@@ -71,6 +71,7 @@ export default function MarketTimeline({ onTicksChange }: { onTicksChange?: (tic
   const change=current&&previous?current.quote-previous.quote:0
   const marketSymbols=symbols
   const selected=symbols.find(item=>item.symbol===symbol)
+  useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name})},[selected?.symbol,selected?.display_name,onMarketChange])
   const decimals=selected && Number.isInteger(selected.pip) ? selected.pip : 2
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER','DIGITMATCH','DIGITDIFF','DIGITOVER','DIGITUNDER','DIGITODD','DIGITEVEN'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
