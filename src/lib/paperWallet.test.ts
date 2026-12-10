@@ -18,7 +18,7 @@ describe('paper wallet persistence validation',()=>{
   expect(sanitizePaperWallet({cash:10000,positions:[position],history:[],realized:0})).toEqual({cash:PAPER_START,positions:[],history:[],realized:0})
  })
  it('keeps accounting consistent after a realized loss',()=>{
-  const wallet=sanitizePaperWallet({cash:9890,positions:[],history:[],realized:-10})
-  expect(wallet.cash).toBe(9890)
+  const wallet=sanitizePaperWallet({cash:9990,positions:[],history:[],realized:-10})
+  expect(wallet.cash).toBe(9990)
  })
 })
