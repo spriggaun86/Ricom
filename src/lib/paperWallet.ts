@@ -8,7 +8,7 @@ const finite=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)
 const positive=(v:unknown)=>finite(v)&&Number(v)>0
 const validSymbol=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9._-]{1,32}$/.test(v)
 const validDate=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v))
-function normalizePosition(value:unknown,closed:false):PaperPosition|null
+function normalizePosition(value:unknown,closed?:false):PaperPosition|null
 function normalizePosition(value:unknown,closed:true):ClosedPaperTrade|null
 function normalizePosition(value:unknown,closed=false):PaperPosition|ClosedPaperTrade|null{
  if(!record(value)||typeof value.id!=='string'||value.id.length<1||value.id.length>100)return null
