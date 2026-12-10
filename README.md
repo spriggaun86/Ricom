@@ -48,7 +48,7 @@ Never add a Supabase secret/service-role key to browser code or commit credentia
 
 ## Subscriptions and payments
 
-Ricom uses a Free + Pro subscription model. Planned pricing is KSh 499 monthly or KSh 4,999 yearly. The billing interface currently displays M-Pesa and card payment options through Flutterwave, but checkout is intentionally disabled until merchant ownership and provider onboarding are verified.
+Ricom uses a Free + Pro subscription model. Planned pricing is currently displayed in the billing interface and must be reviewed for each launch market. Potential payment options include PayPal, M-Pesa, Chime (where eligible), and Flutterwave-supported cards and local methods. These are planned options, not active checkout methods; availability depends on provider coverage, merchant eligibility, and account approval. Checkout remains disabled until provider onboarding, secure server-side payment verification, webhook handling, and subscription activation are tested.
 
 The Supabase billing foundation stores subscription status and payment transaction records. Users can read only their own records; browser clients cannot create or modify billing records. Payment verification and subscription activation must be performed by a trusted server-side provider webhook after merchant credentials are configured. Never put provider secrets or Supabase service-role keys in frontend code.
 
