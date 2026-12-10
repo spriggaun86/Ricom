@@ -3,11 +3,11 @@ export type CandleRule = 'ema-cross'|'rsi-reversal'|'breakout'|'candle-streak'|'
 export type CandleEvaluation = { signal:boolean; percent:number; candlesChecked:number; evaluatedSignals:number; resolvedSignals:number; favorableSignals:number; indicatorValue:string; summary:string; candles:Candle[]; latestPrice:number; changePercent:number; sampleQuality:'limited'|'usable'|'strong' }
 export type CandleEvaluationResult = CandleEvaluation | {error:string}
 
-export function buildCandles(prices:number[],ticksPerCandle=3):Candle[]{
+export function buildCandles(prices:number[],ticksPerCandle=3):(Candle|null)[]{
  if(!Number.isInteger(ticksPerCandle)||ticksPerCandle<1)return []
- const out:Candle[]=[]
+ const out:(Candle|null)[]=[]
  // Preserve original observation indexes: invalid ticks consume their slot instead of shifting later candle boundaries.
- for(let start=0;start<prices.length;start+=ticksPerCandle){const slice=prices.slice(start,start+ticksPerCandle).filter(v=>Number.isFinite(v)&&v>0);if(!slice.length)continue;const open=slice[0],close=slice[slice.length-1];out.push({open,high:Math.max(...slice),low:Math.min(...slice),close})}
+ for(let start=0;start<prices.length;start+=ticksPerCandle){const slice=prices.slice(start,start+ticksPerCandle).filter(v=>Number.isFinite(v)&&v>0);if(!slice.length){out.push(null);continue}const open=slice[0],close=slice[slice.length-1];out.push({open,high:Math.max(...slice),low:Math.min(...slice),close})}
  return out
 }
 function ema(v:number[],period:number,end=v.length-1){const start=Math.max(0,end-period*4),alpha=2/(period+1);let x=v[start];for(let i=start+1;i<=end;i++)x=v[i]*alpha+x*(1-alpha);return x}
@@ -32,7 +32,7 @@ function ruleAt(c:Candle[],i:number,rule:CandleRule,d:'rise'|'fall'):{match:bool
 const names:Record<CandleRule,string>={'ema-cross':'EMA 9/21 trend','sma-cross':'SMA 20/50 trend','rsi-reversal':'RSI 14 reversal',breakout:'20-candle range breakout','candle-streak':'Three-candle momentum','macd-cross':'MACD 12/26/9','bollinger-reversal':'Bollinger band reversal','stochastic-reversal':'Stochastic 14 reversal','atr-breakout':'ATR-buffered breakout','inside-bar':'Inside-bar compression',engulfing:'Bullish/bearish engulfing','donchian-midline':'Donchian channel bias'}
 export function evaluateCandleStrategy(prices:number[],rule:CandleRule,direction:'rise'|'fall',duration=3):CandleEvaluationResult{
  if(prices.length<1||prices.some(v=>!Number.isFinite(v)||v<=0))return {error:'Add valid, positive market prices before running the candle engine.'}
- const candles=buildCandles(prices,3),latestIndex=candles.length-1,latestRule=ruleAt(candles,latestIndex,rule,direction),minimum=latestRule.required
+ const candles=buildCandles(prices,3).filter((c):c is Candle=>c!==null),latestIndex=candles.length-1,latestRule=ruleAt(candles,latestIndex,rule,direction),minimum=latestRule.required
  if(candles.length<minimum)return {error:`${names[rule]} needs at least ${minimum} candles (${minimum*3} observations). Current sample: ${candles.length} candles.`}
  const horizon=Math.max(1,Math.min(20,Math.round(duration)));let evaluatedSignals=0,resolvedSignals=0,favorableSignals=0,checked=0
  for(let i=minimum-1;i<candles.length;i++){const test=ruleAt(candles,i,rule,direction);checked++;if(!test.match)continue;evaluatedSignals++;if(i+horizon<candles.length){resolvedSignals++;const delta=candles[i+horizon].close-candles[i].close;if(direction==='rise'?delta>0:delta<0)favorableSignals++}}
