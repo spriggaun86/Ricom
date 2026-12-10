@@ -3,6 +3,7 @@ import {buildCandles,evaluateCandleStrategy} from './candleEngine'
 describe('candle strategy engine',()=>{
  it('aggregates observations into OHLC candles',()=>{expect(buildCandles([10,12,9,11,14,13],3)).toEqual([{open:10,high:12,low:9,close:9},{open:11,high:14,low:11,close:13}])})
  it('keeps invalid tick slots from shifting candle boundaries',()=>{expect(buildCandles([10,11,Number.NaN,20,21,22],3)).toEqual([{open:10,high:11,low:10,close:11},{open:20,high:22,low:20,close:22}])})
+ it('keeps an explicit gap for a fully invalid candle window',()=>{expect(buildCandles([10,11,Number.NaN,Number.NaN,Number.POSITIVE_INFINITY,20],3)).toEqual([{open:10,high:11,low:10,close:11},null,{open:20,high:20,low:20,close:20}])})
  it('uses the first observation in each candle as its open',()=>{expect(buildCandles([10,12,9,11,14,13],3)).toEqual([{open:10,high:12,low:9,close:9},{open:11,high:14,low:11,close:13}])})
  it('detects rising three-candle momentum',()=>{const r=evaluateCandleStrategy(Array.from({length:36},(_,i)=>100+i*.5),'candle-streak','rise',2);expect('error'in r).toBe(false);if(!('error'in r))expect(r.signal).toBe(true)})
  it('detects upside range breakout',()=>{const r=evaluateCandleStrategy(Array.from({length:90},(_,i)=>i<60?100+Math.sin(i):105+(i-60)*1.4),'breakout','rise',2);expect('error'in r).toBe(false);if(!('error'in r))expect(r.signal).toBe(true)})
