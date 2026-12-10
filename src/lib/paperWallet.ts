@@ -6,7 +6,7 @@ export const PAPER_START=10000
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const finite=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)
 const positive=(v:unknown)=>finite(v)&&Number(v)>0
-const validSymbol=(v:unknown)=>typeof v==='string'&&/^[A-Za-z0-9._-]{1,32}$/.test(v)
+const validSymbol=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9._-]{1,32}$/.test(v)
 const validDate=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v))
 function normalizePosition(value:unknown,closed=false):PaperPosition|ClosedPaperTrade|null{
  if(!record(value)||typeof value.id!=='string'||value.id.length<1||value.id.length>100)return null
