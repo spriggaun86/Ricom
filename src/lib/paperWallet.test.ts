@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAPER_START, sanitizePaperWallet } from './paperWallet'
+import { PAPER_START, closePaperPosition, sanitizePaperWallet } from './paperWallet'
 
 const position={id:'p1',side:'long',symbol:'1HZ100V',marketName:'Volatility 100',amount:100,units:10,entry:10,stopLoss:9.8,takeProfit:10.4,openedAt:'2026-12-10T10:00:00.000Z'}
 describe('paper wallet persistence validation',()=>{
@@ -16,6 +16,22 @@ describe('paper wallet persistence validation',()=>{
  it('resets an inconsistent or negative wallet instead of restoring corrupt accounting',()=>{
   expect(sanitizePaperWallet({cash:-500,positions:[position],history:[],realized:0})).toEqual({cash:PAPER_START,positions:[],history:[],realized:0})
   expect(sanitizePaperWallet({cash:10000,positions:[position],history:[],realized:0})).toEqual({cash:PAPER_START,positions:[],history:[],realized:0})
+ })
+ it('returns reserved stake plus P/L exactly once when closing',()=>{
+  const wallet={cash:9900,positions:[position],history:[],realized:0}
+  const closed=closePaperPosition(wallet,'p1',11,'2026-12-10T10:01:00.000Z')
+  expect(closed.cash).toBe(10010)
+  expect(closed.realized).toBe(10)
+  expect(closed.positions).toHaveLength(0)
+  expect(closed.history).toHaveLength(1)
+  expect(closePaperPosition(closed,'p1',11,'2026-12-10T10:02:00.000Z')).toBe(closed)
+ })
+ it('caps a short paper loss at the reserved stake',()=>{
+  const short={...position,side:'short' as const,stopLoss:10.2,takeProfit:9.6}
+  const wallet={cash:9900,positions:[short],history:[],realized:0}
+  const closed=closePaperPosition(wallet,'p1',100,'2026-12-10T10:01:00.000Z')
+  expect(closed.cash).toBe(9900)
+  expect(closed.realized).toBe(-100)
  })
  it('keeps accounting consistent after a realized loss',()=>{
   const wallet=sanitizePaperWallet({cash:9990,positions:[],history:[],realized:-10})
