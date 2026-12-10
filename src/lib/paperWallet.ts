@@ -26,7 +26,7 @@ function normalizePosition(value:unknown,closed=false):PaperPosition|ClosedPaper
  const position:PaperPosition={id:String(value.id),side,symbol,marketName:typeof value.marketName==='string'?value.marketName.slice(0,100):'Saved market',amount,units,entry,stopLoss,takeProfit,openedAt}
  if(!closed)return position
  if(!positive(value.exit)||!finite(value.pnl)||!validDate(value.closedAt))return null
- const expected=(side==='long'?Number(value.exit)-entry:entry-Number(value.exit))*units
+ const expected=Math.max(-amount,(side==='long'?Number(value.exit)-entry:entry-Number(value.exit))*units)
  if(Math.abs(expected-Number(value.pnl))>Math.max(.02,Math.abs(expected)*.002))return null
  return {...position,exit:Number(value.exit),pnl:Number(value.pnl),closedAt:String(value.closedAt)}
 }
