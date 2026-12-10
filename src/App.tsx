@@ -468,12 +468,14 @@ export default function App() {
                 </article>
               </div>
               <section className="panel payment-panel">
-                <div className="panel-heading"><div><div className="panel-kicker">PAYMENT METHODS</div><h2>Flexible Kenyan checkout</h2></div><ShieldCheck size={19}/></div>
+                <div className="panel-heading"><div><div className="panel-kicker">PAYMENT METHODS</div><h2>Global payment options</h2></div><ShieldCheck size={19}/></div>
                 <div className="payment-methods">
-                  <div className="payment-method"><Smartphone size={20}/><div><strong>M-Pesa</strong><small>Mobile money through Flutterwave checkout</small></div></div>
-                  <div className="payment-method"><CreditCard size={20}/><div><strong>Bank cards</strong><small>Visa and Mastercard through Flutterwave checkout</small></div></div>
+                  <div className="payment-method"><CreditCard size={20}/><div><strong>PayPal</strong><small>International online payments · planned</small></div></div>
+                  <div className="payment-method"><Smartphone size={20}/><div><strong>M-Pesa</strong><small>Mobile money · supported markets only</small></div></div>
+                  <div className="payment-method"><CreditCard size={20}/><div><strong>Chime</strong><small>US payment option · subject to eligibility</small></div></div>
+                  <div className="payment-method"><CreditCard size={20}/><div><strong>Flutterwave</strong><small>Cards and local payment methods · planned</small></div></div>
                 </div>
-                <p className="billing-footnote">Flutterwave is the planned primary provider. Pesapal can be added as an alternative later. A separate M-Pesa Till is not normally needed when using a provider's hosted M-Pesa checkout. Live payments require approved merchant onboarding, verified ownership and secure server-side payment confirmation.</p>
+                <p className="billing-footnote">These are planned payment options, not active checkout methods. Availability depends on each provider, country, merchant eligibility and account approval. Ricom will enable checkout only after provider onboarding, secure server-side payment verification and subscription activation are tested.</p>
               </section>
             </section>
           ) : activeTab === 'Settings' ? (
