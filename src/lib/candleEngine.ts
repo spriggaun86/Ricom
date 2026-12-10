@@ -5,8 +5,9 @@ export type CandleEvaluationResult = CandleEvaluation | {error:string}
 
 export function buildCandles(prices:number[],ticksPerCandle=3):Candle[]{
  if(!Number.isInteger(ticksPerCandle)||ticksPerCandle<1)return []
- const valid=prices.filter(v=>Number.isFinite(v)&&v>0),out:Candle[]=[]
- for(let start=0;start<valid.length;start+=ticksPerCandle){const slice=valid.slice(start,start+ticksPerCandle);const open=start>0?valid[start-1]:slice[0];out.push({open,high:Math.max(open,...slice),low:Math.min(open,...slice),close:slice[slice.length-1]})}
+ const out:Candle[]=[]
+ // Preserve original observation indexes: invalid ticks consume their slot instead of shifting later candle boundaries.
+ for(let start=0;start<prices.length;start+=ticksPerCandle){const slice=prices.slice(start,start+ticksPerCandle).filter(v=>Number.isFinite(v)&&v>0);if(!slice.length)continue;const open=slice[0],close=slice[slice.length-1];out.push({open,high:Math.max(...slice),low:Math.min(...slice),close})}
  return out
 }
 function ema(v:number[],period:number,end=v.length-1){const start=Math.max(0,end-period*4),alpha=2/(period+1);let x=v[start];for(let i=start+1;i<=end;i++)x=v[i]*alpha+x*(1-alpha);return x}
