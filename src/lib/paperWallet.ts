@@ -43,3 +43,16 @@ export function sanitizePaperWallet(value:unknown):PaperWallet{
  if(!finite(value.cash)||Number(value.cash)<0||Math.abs(Number(value.cash)-cash)>.05||cash<0||cash>1e7||reserved>PAPER_START+Math.max(realized,0))return empty()
  return {cash,positions,history,realized}
 }
+export function paperPositionPnl(position:PaperPosition,price:number):number{
+ if(!Number.isFinite(price)||price<=0)return 0
+ const raw=(position.side==='long'?price-position.entry:position.entry-price)*position.units
+ return Number.isFinite(raw)?Math.max(-position.amount,raw):0
+}
+export function closePaperPosition(wallet:PaperWallet,id:string,exitPrice:number,closedAt:string):PaperWallet{
+ const position=wallet.positions.find(p=>p.id===id)
+ if(!position||!Number.isFinite(exitPrice)||exitPrice<=0||!validDate(closedAt))return wallet
+ const pnl=paperPositionPnl(position,exitPrice),cash=wallet.cash+position.amount+pnl
+ if(!Number.isFinite(cash)||cash<0)return wallet
+ const closed:ClosedPaperTrade={...position,exit:exitPrice,pnl,closedAt}
+ return {...wallet,cash,positions:wallet.positions.filter(p=>p.id!==id),history:[closed,...wallet.history].slice(0,100),realized:wallet.realized+pnl}
+}
