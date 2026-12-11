@@ -93,7 +93,7 @@ export default function App() {
   const [runMessage, setRunMessage] = useState('Ready to test a tick sequence')
   const [sessionStopped, setSessionStopped] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
-  const [safeDisconnectBlocked, setSafeDisconnectBlocked] = useState(false)
+  const [safeDisconnectBlocked, setSafeDisconnectBlocked] = useState(true)
   const [subscription, setSubscription] = useState<any>(null)
   const [subscriptionLoading, setSubscriptionLoading] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
