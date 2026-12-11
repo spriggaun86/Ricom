@@ -55,6 +55,8 @@ export default function SafeDisconnectPanel({
       onBlockedChange(false)
       return
     }
+    setRecord(null)
+    onBlockedChange(true)
     void refresh()
   }, [userId, refresh, onBlockedChange])
 
