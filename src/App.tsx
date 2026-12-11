@@ -9,6 +9,7 @@ import {
 import { supabase } from './lib/supabase'
 import { buildCandles, evaluateCandleStrategy, type CandleRule } from './lib/candleEngine'
 import MarketTimeline from './components/MarketTimeline'
+import AdminConsole from './components/AdminConsole'
 import CandleChart from './components/CandleChart'
 import PaperTradingDesk from './components/PaperTradingDesk'
 
@@ -105,6 +106,24 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    const client = supabase
+    const userId = session?.user?.id
+    if (!client || !userId) return
+    let alive = true
+    const heartbeat = () => { if (alive) void client.rpc('ricom_presence_heartbeat') }
+    heartbeat()
+    const timer = window.setInterval(heartbeat, 30000)
+    const markOffline = () => { void client.rpc('ricom_presence_offline') }
+    window.addEventListener('pagehide', markOffline)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      window.removeEventListener('pagehide', markOffline)
+      void client.rpc('ricom_presence_offline')
+    }
+  }, [session?.user?.id])
 
   useEffect(() => {
     if (!session || !awaitingEmailOtp) return
@@ -434,16 +453,10 @@ export default function App() {
           <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Plans & billing' ? 'Payments are not live yet' : activeTab === 'Paper trading' ? 'Paper trading · $10,000 virtual balance' : runMode === 'live' ? 'Live market data · paper execution only' : 'Demo simulation mode'}</strong><span>{activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : activeTab === 'Paper trading' ? 'Orders are simulated locally using live Deriv public prices. No broker order or real funds are used.' : runMode === 'live' ? 'Ricom reads public Deriv market prices for analysis. Broker execution is not connected yet.' : 'Ricom tests your sample data locally. Switch to Live Market Data to analyse recent Deriv prices.'}</span></div></div>
           {activeTab === 'Overview' && <section className="home-hero"><div className="home-hero-copy"><span className="hero-overline">THE MARKET IS A DATASET. YOUR RULES ARE THE HYPOTHESIS.</span><h2>Build a thesis.<br/><em>Test the evidence.</em></h2><p>Stream live Deriv prices, test 12 technical rule sets against historical observations, and practise execution with a $10,000 paper account.</p><div className="hero-actions"><button className="button button-primary" onClick={() => setActiveTab('Simulation lab')}><FlaskConical size={16}/> Open simulation lab</button><button className="button button-secondary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> Build a strategy</button><button className="button button-secondary" onClick={() => setActiveTab('Paper trading')}><TrendingUp size={16}/> Paper trade</button></div></div><div className="hero-orbit"><div className="hero-orbit-ring ring-one"/><div className="hero-orbit-ring ring-two"/><div className="hero-orbit-core"><Activity size={30}/><strong>RICOM</strong><small>RESEARCH ENGINE</small></div><span className="orbit-tag tag-one">EMA</span><span className="orbit-tag tag-two">RSI</span><span className="orbit-tag tag-three">OHLC</span></div><div className="hero-bottom"><span><i/> LIVE MARKET DATA + REPLAY</span><span>12 TECHNICAL RULES</span><span>$10K PAPER WALLET</span></div></section>}
           {activeTab === 'Admin console' ? (
-            <section className="billing-page">
-              <div className="billing-summary panel">
-                <div><div className="panel-kicker">RICOM OWNER ACCESS</div><h2>Administrator account</h2><p>This account has complimentary full Pro access across every device where it signs in. No subscription or payment is required.</p></div>
-                <span className="billing-status active">ADMIN · PRO</span>
-              </div>
-              <section className="panel payment-panel">
-                <div className="panel-heading"><div><div className="panel-kicker">TRUSTED OWNER DEVICES</div><h2>Three-device owner arrangement</h2></div><ShieldCheck size={19}/></div>
-                <p className="billing-footnote">Your laptop and phone use your administrator account. Your partner's phone uses their separate administrator account. The role is attached to the verified account, not the physical device, so signing in on another device keeps the same access. Keep each account private and enable email confirmation.</p>
-              </section>
-            </section>
+            <AdminConsole onUseSuggestion={(value) => {
+              setStrategy(current => ({ ...current, name: value.name, ruleType: value.ruleType, direction: value.direction, duration: value.duration }))
+              setActiveTab('Strategy builder')
+            }} />
           ) : activeTab === 'Plans & billing' ? (
             <section className="billing-page">
               <div className="billing-summary panel">
