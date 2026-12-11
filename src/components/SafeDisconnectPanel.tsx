@@ -90,13 +90,17 @@ export default function SafeDisconnectPanel({
         onBlockedChange(true)
         return
       }
-      const { data, error: beatError } = await supabase!.rpc('ricom_protection_heartbeat', { p_session_id: record.id })
-      if (!alive) return
-      if (beatError || data !== true) {
-        onBlockedChange(true)
-        await refresh()
-      } else {
-        onBlockedChange(false)
+      try {
+        const { data, error: beatError } = await supabase!.rpc('ricom_protection_heartbeat', { p_session_id: record.id })
+        if (!alive) return
+        if (beatError || data !== true) {
+          onBlockedChange(true)
+          await refresh()
+        } else {
+          onBlockedChange(false)
+        }
+      } catch {
+        if (alive) onBlockedChange(true)
       }
     }
     const timer = window.setInterval(() => void beat(), record.heartbeat_interval_seconds * 1000)
@@ -113,29 +117,34 @@ export default function SafeDisconnectPanel({
     }
     setLoading(true)
     setError('')
-    let result
-    if (action === 'start') {
-      result = await supabase.rpc('ricom_protection_start', {
-        p_client_id: clientId.current,
-        p_mode: 'demo',
-        p_market_symbol: /^[A-Za-z0-9_]{1,32}$/.test(marketSymbol) ? marketSymbol : '1HZ100V',
-        p_max_stake: 10,
-        p_max_session_loss: 25,
-        p_max_open_positions: 1,
-        p_heartbeat_interval_seconds: 15,
-      })
-      if (result.error) setError(result.error.message)
-    } else {
-      const fn = action === 'pause' ? 'ricom_protection_pause' : action === 'resume' ? 'ricom_protection_resume' : 'ricom_protection_stop'
-      const args = action === 'pause'
-        ? { p_session_id: record?.id, p_reason: 'Customer paused the demo session.' }
-        : { p_session_id: record?.id }
-      result = await supabase.rpc(fn, args)
-      if (result.error) setError(result.error.message)
-      else if (result.data !== true) setError('The session state changed on the server. Refresh and review it before continuing.')
+    try {
+      if (action === 'start') {
+        const { error: startError } = await supabase.rpc('ricom_protection_start', {
+          p_client_id: clientId.current,
+          p_mode: 'demo',
+          p_market_symbol: /^[A-Za-z0-9_]{1,32}$/.test(marketSymbol) ? marketSymbol : '1HZ100V',
+          p_max_stake: 10,
+          p_max_session_loss: 25,
+          p_max_open_positions: 1,
+          p_heartbeat_interval_seconds: 15,
+        })
+        if (startError) setError(startError.message)
+      } else {
+        const fn = action === 'pause' ? 'ricom_protection_pause' : action === 'resume' ? 'ricom_protection_resume' : 'ricom_protection_stop'
+        const args = action === 'pause'
+          ? { p_session_id: record?.id, p_reason: 'Customer paused the demo session.' }
+          : { p_session_id: record?.id }
+        const { data, error: actionError } = await supabase.rpc(fn, args)
+        if (actionError) setError(actionError.message)
+        else if (data !== true) setError('The session state changed on the server. Refresh and review it before continuing.')
+      }
+      await refresh()
+    } catch {
+      setError('Connection interrupted. The server watchdog will pause the session if heartbeats stop.')
+      onBlockedChange(true)
+    } finally {
+      setLoading(false)
     }
-    await refresh()
-    setLoading(false)
   }
 
   const active = record?.status === 'active' && online
