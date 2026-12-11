@@ -1,0 +1,208 @@
+# Ricom production-readiness audit
+
+**Audit date:** 11 December 2026  
+**Target release:** Monday, 14 December 2026  
+**Broker priority:** Deriv only. Pocket Broker is out of scope.  
+**Overall verdict:** **Not approved for real-money trading.** A controlled research/demo beta is achievable sooner, but a live autonomous trading bot is not.
+
+## Executive summary
+
+Ricom currently has a useful strategy-research workspace, a public Deriv market-data feed, twelve candle-rule evaluators, account-scoped strategy history, a local $10,000 paper wallet, and a Groq-backed Spriggo chat function. The database has row-level security on the reviewed public application tables and a private role table for administrators.
+
+The important distinction is that Ricom is **not yet a broker-connected trading bot**. It does not authenticate a Deriv trading account, request a trade proposal, place a real order, monitor an open contract, close a live deal, or reconcile the broker's account balance. The current paper-trading desk is local simulation only.
+
+The admin console has now been expanded with database-backed user and platform metrics, online-presence tracking, Deriv execution status, and an evidence-ranked strategy suggestion panel. It deliberately reports real Deriv deal counts as unavailable until authenticated execution exists.
+
+## What is implemented
+
+| Area | Current state | Notes |
+|---|---|---|
+| Frontend | Implemented | React, TypeScript and Vite; responsive dark/warm interface. |
+| Authentication | Partial | Supabase Auth is wired; production email delivery and OTP template still need verification. |
+| User data | Implemented foundation | Reviewed public tables have RLS enabled; user-owned strategies and test history. |
+| Admin roles | Implemented foundation | Private `user_roles` table and server-side `is_ricom_admin()` check. Database currently has 2 admin role records. |
+| Online users | Newly implemented | Signed-in users heartbeat every 30 seconds; admin count treats a user as online for 90 seconds after last heartbeat. |
+| Admin metrics | Newly implemented | Admin-only RPC returns registered users, online users, active subscriptions, strategy tests, active simulations and admin-account count. |
+| Deriv market data | Read-only | Public WebSocket feed for active symbols, historical ticks, live ticks and available contract types. |
+| Strategy rules | Implemented, research-grade | EMA, SMA, RSI, MACD, Bollinger, Stochastic, breakout, ATR breakout, inside bar, engulfing, candle streak and Donchian. |
+| Strategy history | Implemented | Supabase-backed historical rule-test records and CSV export. |
+| Paper trading | Implemented, local only | $10,000 virtual wallet, long/short simulation, stop/target checks and local browser persistence. |
+| Paper-wallet validation | Hardened | Restored balances, positions, units and P/L are validated; close accounting is idempotent. |
+| Spriggo chat | Implemented foundation | Edge Function authenticates users, validates context and uses a shared database rate limiter. Requires valid Groq and Supabase server secrets. |
+| Payments | Not implemented | UI lists planned options, but checkout and payment verification are disabled. |
+| Real Deriv orders | Not implemented | No authenticated trading or live-deal records exist. |
+
+## Critical blockers before real-money trading
+
+### P0 — Deriv authenticated execution
+
+**Missing**
+- Deriv OAuth/account authorization and a verified demo-account connection.
+- Secure server-side custody and refresh/revocation of authorization credentials; never store trading tokens in browser storage.
+- Account identity, currency, balance and account-mode verification.
+- Contract proposal/quote requests and validation of symbol, contract type, duration, stake, payout and expiry.
+- Explicit user confirmation before any order is submitted.
+- Order placement, returned contract/deal identifiers and persistent deal records.
+- Open-contract subscription, status updates, close/sell handling and final settlement.
+- Reconciliation against Deriv's authoritative transaction and account records.
+- Idempotency keys, retry rules, duplicate-order protection and disconnect recovery.
+- A server-side emergency stop/kill switch and per-account trading limits.
+- A complete audit trail of authorization, proposals, orders, fills, closes, failures and operator actions.
+
+**Release gate:** First complete a demo-account-only end-to-end execution test. Real-money mode must remain hidden and disabled until demo execution, reconciliation, failure recovery and risk controls pass repeatable tests.
+
+### P0 — Risk engine and trade lifecycle
+
+**Missing**
+- Maximum stake as a percentage of account equity, maximum open exposure and daily loss limits.
+- Maximum consecutive losses, cooldown rules and a daily stop condition.
+- Contract-specific payout and loss calculations before order confirmation.
+- Protection against stale prices, price gaps, delayed quotes and market suspension.
+- A consistent risk decision shared by the UI, strategy engine and server-side order gateway.
+- A kill switch that blocks new orders and safely handles existing open contracts.
+
+**Release gate:** The server must reject any order that violates account, symbol, stake, exposure, loss or freshness limits—even if a browser client is modified.
+
+### P0 — Strategy validation
+
+The current strategy engine measures historical directional follow-through. That is not the same as a profitable trading strategy or a reliable prediction.
+
+**Missing**
+- True time-based OHLC candle construction with market-specific candle intervals; the current engine groups observations into three-value candles.
+- Larger, persisted historical datasets instead of relying on a short rolling live-tick buffer.
+- Train/test separation, walk-forward validation and out-of-sample evaluation.
+- Payout-aware expected value, win/loss distribution, drawdown, expectancy and risk-adjusted performance.
+- Transaction costs and execution assumptions: payout, spread where relevant, slippage, latency and rejected orders.
+- Regime detection, volatility filters, trend/chop filters and multi-timeframe confirmation.
+- Parameter sensitivity tests and overfitting controls.
+- Confidence calibration and minimum sample-size rules for each recommendation.
+
+**Release gate:** A strategy must be tested on unseen data and realistic contract economics. A high historical follow-through percentage alone must never activate trading.
+
+### P0 — Paper trading is not a live ledger
+
+The $10,000 paper wallet is stored in the current browser's local storage. It is not a shared account ledger and does not represent Deriv's contract payout model.
+
+**Missing**
+- Server-side paper accounts and synchronized balances/history across devices.
+- Contract-specific stake, payout, expiry and settlement calculations.
+- Fees, spread/slippage and latency assumptions where applicable.
+- Immutable transaction ledger and reconciliation tests.
+- Multi-device concurrency protection and server-authoritative wallet updates.
+
+### P1 — Admin console and operations
+
+**Implemented in this pass**
+- Secure heartbeat table and functions.
+- Admin-only overview RPC; anonymous users cannot execute it.
+- Live online-user count based on unique signed-in accounts seen within 90 seconds.
+- Registered-user, active-plan, strategy-test, active-simulation and admin-role counts.
+- Clear separation between public Deriv market data and authenticated broker execution.
+- Evidence-ranked strategy suggestions with an action to load the suggested rule into the strategy builder.
+
+**Still missing**
+- Admin audit log for sign-ins, role changes, settings changes, billing events and trading actions.
+- User support tools, account suspension and access-revocation workflows.
+- Broker connection health, order queue, failed-order queue and incident timeline.
+- Real open-deal table, which depends on authenticated Deriv execution.
+- Per-admin permissions rather than a single all-powerful admin role.
+- Alerting for unusual logins, repeated order failures, rate-limit abuse and platform downtime.
+
+The current online metric counts one unique user account once even if the same account is open on several devices. It is a recent-heartbeat estimate, not an exact count of physical people.
+
+### P1 — Spriggo AI
+
+The existing chat Edge Function calls Groq and uses a shared database rate limiter. It is a conversational research assistant, not an autonomous order executor.
+
+**Missing**
+- An admin-specific operating mode with a carefully defined permission boundary.
+- A structured recommendation response (rule, parameters, evidence window, sample size, confidence caveats and invalidation conditions).
+- Server-side verification of the market snapshot used for any recommendation.
+- Persistent recommendation history and comparison against subsequent outcomes.
+- Provider fallback, timeout monitoring, cost controls and alerting.
+- A strict rule that AI output cannot submit, approve or increase a broker order.
+
+The new admin recommendation panel is a deterministic first-pass ranking of the current Deriv tick sample. It is not generated by the AI model and it does not prove future profitability.
+
+### P1 — Payments and subscriptions
+
+The billing UI lists PayPal, M-Pesa, Chime and Flutterwave as planned options, not active checkout methods.
+
+**Missing**
+- Provider onboarding and merchant approval.
+- Server-side checkout creation and signed webhook verification.
+- Idempotent payment processing, refunds, disputes and subscription cancellation.
+- Subscription activation only after verified provider confirmation.
+- Multi-currency amounts and pricing.
+- A provider-neutral billing model.
+
+**Schema mismatch to resolve:** The current billing tables constrain transactions to KES and the providers Flutterwave, Pesapal or manual. That does not yet match the planned global payment display. Chime should not be treated as a merchant checkout gateway without confirming an eligible provider arrangement.
+
+### P1 — Authentication and account security
+
+**Needs verification or configuration**
+- Production Supabase email template and SMTP delivery for OTP/confirmation codes.
+- Password reset and expired/used OTP flows.
+- Leaked-password protection is currently reported disabled in the Supabase Auth security advisor; enable it before public onboarding.
+- Session revocation and device/session management.
+- Rate limits and abuse controls for sign-in, OTP and account creation.
+- A verified process to provision and revoke administrator roles.
+
+### P1 — Deployment and monitoring
+
+**Missing or not independently verified**
+- Automated Cloudflare deployment from the tested main branch.
+- A confirmed production build using the exact Cloudflare environment variables.
+- A post-deploy smoke test against the public URL.
+- Uptime monitoring, client error reporting and backend alerting.
+- Database backup/restore rehearsal and migration-drift checks.
+- Dependency update policy and staging environment.
+- Documented rollback procedure.
+
+GitHub Actions currently runs dependency audit, strategy tests and a production build. The workflow is a CI check; it is not evidence that the latest code has been deployed to Cloudflare.
+
+### P2 — Product and compliance readiness
+
+Before offering this to serious traders, add:
+- Clear terms, privacy notice, data retention policy and support contact.
+- Risk disclosures and clear distinction between research, paper trading and live execution.
+- Jurisdiction-specific review of whether the product, signals, copy-trading or execution features require licensing or other approvals.
+- Incident response, complaint handling and account deletion/export workflows.
+- Accessibility, mobile-device and browser compatibility testing.
+- A documented support and service-status process.
+
+## Monday release recommendation
+
+A Monday release can be scoped as a **research and demo/paper-trading beta**, not a real-money trading bot.
+
+**Safe to consider for a controlled beta after final smoke tests**
+- Public Deriv market data.
+- Strategy builder and historical rule research.
+- Saved strategies and test history.
+- Local paper trading with clear simulation labels.
+- Spriggo chat if its server secrets and production CORS configuration are verified.
+- Admin console metrics and research suggestions.
+
+**Keep disabled**
+- Real Deriv order placement.
+- Automated trading or unattended execution.
+- Deposits, withdrawals and paid subscriptions.
+- Any claim that strategy suggestions are guaranteed or proven profitable.
+
+## Release acceptance checklist
+
+- [ ] Confirm both owner accounts can sign in and see the Admin Console.
+- [ ] Confirm non-admin accounts cannot call the admin overview RPC.
+- [ ] Confirm online count rises on sign-in and expires after heartbeat stops.
+- [ ] Confirm Deriv feed reconnects and rejects invalid/stale ticks.
+- [ ] Run all twelve strategy-rule regression tests.
+- [ ] Test paper wallet restore, malformed storage, concurrent close and stop/target behaviour.
+- [ ] Verify Spriggo Edge Function secrets, JWT enforcement, CORS and rate limits.
+- [ ] Configure Supabase OTP email delivery and enable leaked-password protection.
+- [ ] Confirm the latest CI run is green.
+- [ ] Deploy to Cloudflare and run a production smoke test.
+- [ ] Keep real-money execution and payments disabled until their separate release gates pass.
+
+## Audit conclusion
+
+Ricom is progressing toward a credible strategy-research product, and the admin/presence foundation is now stronger. It is not yet a “perfect trading bot” and should not be marketed as one. The largest remaining work is authenticated Deriv demo execution, a server-authoritative risk and trade lifecycle, realistic strategy validation, global billing infrastructure and production operations. These are core financial-system features, not cosmetic finishing touches.
