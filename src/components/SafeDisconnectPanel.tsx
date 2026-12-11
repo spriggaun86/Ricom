@@ -52,7 +52,7 @@ export default function SafeDisconnectPanel({
       setError('Could not reach Ricom protection services. New paper entries remain blocked.')
       onBlockedChange(true)
     }
-  }, [userId])
+  }, [userId, onBlockedChange])
 
   useEffect(() => {
     if (!userId) {
