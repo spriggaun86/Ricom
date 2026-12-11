@@ -43,12 +43,20 @@ export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTi
           if(data.msg_type==='history'&&data.history){
             const prices=data.history.prices||[]
             const times=data.history.times||[]
-            const historyTicks=prices.map((quote:number,i:number)=>({quote:Number(quote),epoch:Number(times[i])})).slice(-180)
+            const historyTicks=prices.flatMap((quote:number,i:number)=>{
+              const value=Number(quote),epoch=Number(times[i])
+              return Number.isFinite(value)&&value>0&&value<=1e12&&Number.isFinite(epoch)&&epoch>0?[{quote:value,epoch}]:[]
+            }).slice(-180)
             setTicks(historyTicks)
           }
-          if(data.msg_type==='tick'&&data.tick)setTicks(current=>[...current,{quote:Number(data.tick.quote),epoch:Number(data.tick.epoch)}].slice(-180))
+          if(data.msg_type==='tick'&&data.tick){
+            const quote=Number(data.tick.quote),epoch=Number(data.tick.epoch)
+            if(Number.isFinite(quote)&&quote>0&&quote<=1e12&&Number.isFinite(epoch)&&epoch>0){
+              setTicks(current=>[...current,{quote,epoch}].slice(-180))
+              setStatus('live')
+            }
+          }
           if(data.msg_type==='contracts_for'&&data.contracts_for)setContracts((data.contracts_for.available||[]) as ContractItem[])
-          if(data.msg_type==='tick')setStatus('live')
         }catch{setError('Could not read market response')}
       }
       socket.onerror=()=>{if(alive){setStatus('offline');setError('Market connection interrupted')}}
