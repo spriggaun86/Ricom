@@ -401,34 +401,56 @@ export default function App() {
       setAssistantOpen(true)
       return
     }
+    const prices = (runMode === 'live' ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
+      .filter(value => Number.isFinite(value) && value > 0).slice(-120)
+    const sameRuleTests = tests.filter(test => test.ruleType === strategy.ruleType).slice(0, 20)
+    const resolved = sameRuleTests.reduce((sum, test) => sum + (test.resolvedSignals || 0), 0)
+    const favorable = sameRuleTests.reduce((sum, test) => sum + (test.favorableSignals || 0), 0)
+    const context = {
+      mode: runMode,
+      market: runMode === 'live' ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
+      marketDataStatus: runMode === 'live'
+        ? 'Deriv public market feed selected; this request does not include an independently verified quote timestamp.'
+        : 'Synthetic/demo sequence; not a broker price feed.',
+      latestPrice: prices.length ? prices[prices.length - 1] : null,
+      recentObservations: prices,
+      recentCandles: buildCandles(prices, 3).filter(candle => candle !== null).slice(-20),
+      strategy: {
+        name: strategy.name,
+        ruleType: strategy.ruleType,
+        direction: strategy.direction,
+        duration: strategy.duration,
+        stake: strategy.stake,
+        threshold: strategy.threshold,
+      },
+      testHistory: {
+        sampleTests: tests.slice(0, 20).length,
+        sameRuleTests: sameRuleTests.length,
+        averageFollowThrough: resolved ? Number((favorable / resolved * 100).toFixed(2)) : null,
+        totalResolvedSignals: resolved,
+        lastOutcomes: sameRuleTests.slice(0, 12).map(test => test.result + ' · ' + test.directionalPercent + '% follow-through'),
+      },
+    }
+    const history = assistantMessages.slice(-8).map(item => ({ role: item.role, content: item.content }))
     setAssistantInput('')
     setAssistantMessages(current => [...current, { role: 'user', content: message }])
     setAssistantBusy(true)
-    const { data, error } = await supabase.functions.invoke('spriggo-chat', {
-      body: {
-        message,
-        context: {
-          mode: runMode === 'live' ? 'live market data' : 'demo',
-          market: strategy.market,
-          latestPrice: marketTicks.length ? marketTicks[marketTicks.length - 1] : null,
-          recentObservations: (runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)).slice(-36),
-          recentCandles: buildCandles(runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number), 3).slice(-12),
-          strategy: {
-            name: strategy.name,
-            ruleType: strategy.ruleType,
-            direction: strategy.direction,
-            duration: strategy.duration,
-            stake: strategy.stake,
-          },
-        },
-      },
-    })
-    if (error || data?.error) {
-      setAssistantMessages(current => [...current, { role: 'assistant', content: data?.error || error?.message || 'Spriggo AI could not respond. Try again.' }])
-    } else {
-      setAssistantMessages(current => [...current, { role: 'assistant', content: data.answer }])
+    try {
+      const { data, error } = await supabase.functions.invoke('spriggo-chat', {
+        body: { message, history, context },
+      })
+      if (error || data?.error) {
+        setAssistantMessages(current => [...current, { role: 'assistant', content: data?.error || error?.message || 'Spriggo AI could not respond. Try again.' }])
+      } else if (typeof data?.answer === 'string' && data.answer.trim()) {
+        setAssistantMessages(current => [...current, { role: 'assistant', content: data.answer.trim() }])
+      } else {
+        setAssistantMessages(current => [...current, { role: 'assistant', content: 'Spriggo returned an incomplete answer. Please try again.' }])
+      }
+    } catch {
+      setAssistantMessages(current => [...current, { role: 'assistant', content: 'Connection interrupted. Check your connection and try again.' }])
+    } finally {
+      setAssistantBusy(false)
     }
-    setAssistantBusy(false)
   }
 
   return (
@@ -548,19 +570,26 @@ export default function App() {
         {assistantOpen && <section className="spriggo-panel" aria-label="Spriggo AI assistant">
           <div className="spriggo-head">
             <div className="spriggo-avatar"><Sparkles size={16}/></div>
-            <div><strong>Spriggo AI</strong><small>Ricom strategy assistant</small></div>
+            <div><strong>Spriggo AI</strong><small>{isAdmin ? 'Administrator research copilot' : 'Ricom strategy assistant'}</small></div>
+            {isAdmin && <span className="spriggo-admin-badge">ADMIN MODE</span>}
             <button className="icon-btn" onClick={() => setAssistantOpen(false)} aria-label="Close Spriggo AI"><X size={17}/></button>
           </div>
           <div className="spriggo-messages">
-            {!assistantMessages.length && <div className="spriggo-welcome"><Bot size={23}/><strong>What are we working on?</strong><span>Ask about your strategy rules, market observations or how Ricom works.</span></div>}
+            {!assistantMessages.length && <div className="spriggo-welcome"><Bot size={23}/><strong>{isAdmin ? 'Ready to review Ricom.' : 'What are we working on?'}</strong><span>{isAdmin ? 'I can audit a strategy, compare rule settings and explain the evidence. I cannot execute trades.' : 'Ask about your strategy rules, market observations or how Ricom works.'}</span></div>}
+            {!assistantMessages.length && <div className="spriggo-quick-prompts">
+              <button type="button" onClick={() => setAssistantInput('Audit my current strategy. Identify weak settings and what evidence is missing.')}>Audit my strategy</button>
+              <button type="button" onClick={() => setAssistantInput('Compare my current rule with two alternatives and explain the trade-offs.')}>Compare strategies</button>
+              {isAdmin && <button type="button" onClick={() => setAssistantInput('As Ricom admin, recommend cautious demo-only settings for the current market sample. Show evidence, sample size and invalidation conditions.')}>Admin strategy review</button>}
+              {isAdmin && <button type="button" onClick={() => setAssistantInput('Give me a prioritized technical and operational audit of Spriggo and its strategy recommendation process.')}>Audit Spriggo</button>}
+            </div>}
             {assistantMessages.map((item, index) => <div className={`spriggo-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'SPRIGGO AI'}</span><p>{item.content}</p></div>)}
             {assistantBusy && <div className="spriggo-typing">Spriggo is thinking…</div>}
           </div>
           <form className="spriggo-form" onSubmit={handleAssistantSubmit}>
-            <input value={assistantInput} onChange={event => setAssistantInput(event.target.value)} maxLength={1600} placeholder="Ask Spriggo anything…" aria-label="Message Spriggo AI" disabled={assistantBusy}/>
+            <input value={assistantInput} onChange={event => setAssistantInput(event.target.value)} maxLength={1600} placeholder="Ask Spriggo about your strategy, settings or market data…" aria-label="Message Spriggo AI" disabled={assistantBusy}/>
             <button className="button button-primary" type="submit" disabled={assistantBusy || !assistantInput.trim()} aria-label="Send message"><Send size={15}/></button>
           </form>
-          <div className="spriggo-disclaimer">Analysis and learning only · No trading or guaranteed predictions</div>
+          <div className="spriggo-disclaimer">Research only · No orders, guaranteed signals or real-money stake advice</div>
         </section>}
         <button className="spriggo-launcher" onClick={() => setAssistantOpen(open => !open)} aria-expanded={assistantOpen}>
           <Sparkles size={17}/><span>Ask Spriggo</span>
