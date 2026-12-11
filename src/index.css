@@ -253,3 +253,7 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .spriggo-form input::placeholder{color:#8e7a68}
 .spriggo-form button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:420px){.spriggo-quick-prompts{grid-template-columns:1fr}.spriggo-admin-badge{font-size:6px;padding:4px}}
+
+
+.admin-suggestion-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+@media(max-width:620px){.admin-suggestion-actions{justify-content:stretch}.admin-suggestion-actions .button{flex:1;justify-content:center}}
