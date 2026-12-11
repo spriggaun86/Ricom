@@ -403,15 +403,10 @@ export default function App() {
     }
     const prices = (runMode === 'live' ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
       .filter(value => Number.isFinite(value) && value > 0).slice(-120)
-    const relevantTests = tests.filter(test =>
-      test.sourceMode === runMode && (runMode !== 'live' || test.marketSymbol === selectedMarket.symbol)
-    ).slice(0, 20)
-    const sameRuleTests = relevantTests.filter(test => test.ruleType === strategy.ruleType)
-    const resolved = sameRuleTests.reduce((sum, test) => sum + (test.resolvedSignals || 0), 0)
-    const favorable = sameRuleTests.reduce((sum, test) => sum + (test.favorableSignals || 0), 0)
     const context = {
       mode: runMode,
       market: runMode === 'live' ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
+      marketSymbol: runMode === 'live' ? selectedMarket.symbol : 'SAMPLE',
       marketDataStatus: runMode === 'live'
         ? 'Deriv public market feed selected; this request does not include an independently verified quote timestamp.'
         : 'Synthetic/demo sequence; not a broker price feed.',
@@ -425,13 +420,6 @@ export default function App() {
         duration: strategy.duration,
         stake: strategy.stake,
         threshold: strategy.threshold,
-      },
-      testHistory: {
-        sampleTests: relevantTests.length,
-        sameRuleTests: sameRuleTests.length,
-        averageFollowThrough: resolved ? Number((favorable / resolved * 100).toFixed(2)) : null,
-        totalResolvedSignals: resolved,
-        lastOutcomes: sameRuleTests.slice(0, 12).map(test => test.result + ' · ' + test.directionalPercent + '% follow-through'),
       },
     }
     const history = assistantMessages.slice(-8).map(item => ({ role: item.role, content: item.content }))
