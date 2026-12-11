@@ -34,19 +34,24 @@ export default function SafeDisconnectPanel({
 
   const refresh = useCallback(async () => {
     if (!supabase || !userId) return
-    const { data, error: readError } = await supabase
-      .from('ricom_protection_sessions')
-      .select('id,mode,status,market_symbol,max_stake,max_session_loss,max_open_positions,heartbeat_interval_seconds,heartbeat_at,paused_at,pause_reason,created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (readError) {
-      setError(readError.message)
-      return
+    try {
+      const { data, error: readError } = await supabase
+        .from('ricom_protection_sessions')
+        .select('id,mode,status,market_symbol,max_stake,max_session_loss,max_open_positions,heartbeat_interval_seconds,heartbeat_at,paused_at,pause_reason,created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (readError) {
+        setError(readError.message)
+        return
+      }
+      setRecord(data as ProtectionSession | null)
+      setError('')
+    } catch {
+      setError('Could not reach Ricom protection services. New paper entries remain blocked.')
+      onBlockedChange(true)
     }
-    setRecord(data as ProtectionSession | null)
-    setError('')
   }, [userId])
 
   useEffect(() => {
