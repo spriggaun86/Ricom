@@ -466,10 +466,16 @@ export default function App() {
           <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Plans & billing' ? 'Payments are not live yet' : activeTab === 'Paper trading' ? 'Paper trading · $10,000 virtual balance' : runMode === 'live' ? 'Live market data · paper execution only' : 'Demo simulation mode'}</strong><span>{activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : activeTab === 'Paper trading' ? 'Orders are simulated locally using live Deriv public prices. No broker order or real funds are used.' : runMode === 'live' ? 'Ricom reads public Deriv market prices for analysis. Broker execution is not connected yet.' : 'Ricom tests your sample data locally. Switch to Live Market Data to analyse recent Deriv prices.'}</span></div></div>
           {activeTab === 'Overview' && <section className="home-hero"><div className="home-hero-copy"><span className="hero-overline">THE MARKET IS A DATASET. YOUR RULES ARE THE HYPOTHESIS.</span><h2>Build a thesis.<br/><em>Test the evidence.</em></h2><p>Stream live Deriv prices, test 12 technical rule sets against historical observations, and practise execution with a $10,000 paper account.</p><div className="hero-actions"><button className="button button-primary" onClick={() => setActiveTab('Simulation lab')}><FlaskConical size={16}/> Open simulation lab</button><button className="button button-secondary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> Build a strategy</button><button className="button button-secondary" onClick={() => setActiveTab('Paper trading')}><TrendingUp size={16}/> Paper trade</button></div></div><div className="hero-orbit"><div className="hero-orbit-ring ring-one"/><div className="hero-orbit-ring ring-two"/><div className="hero-orbit-core"><Activity size={30}/><strong>RICOM</strong><small>RESEARCH ENGINE</small></div><span className="orbit-tag tag-one">EMA</span><span className="orbit-tag tag-two">RSI</span><span className="orbit-tag tag-three">OHLC</span></div><div className="hero-bottom"><span><i/> LIVE MARKET DATA + REPLAY</span><span>12 TECHNICAL RULES</span><span>$10K PAPER WALLET</span></div></section>}
           {activeTab === 'Admin console' ? (
-            <AdminConsole onUseSuggestion={(value) => {
-              setStrategy(current => ({ ...current, name: value.name, ruleType: value.ruleType, direction: value.direction, duration: value.duration }))
-              setActiveTab('Strategy builder')
-            }} />
+            <AdminConsole
+              onUseSuggestion={(value) => {
+                setStrategy(current => ({ ...current, name: value.name, ruleType: value.ruleType, direction: value.direction, duration: value.duration }))
+                setActiveTab('Strategy builder')
+              }}
+              onAskSpriggo={(prompt) => {
+                setAssistantInput(prompt)
+                setAssistantOpen(true)
+              }}
+            />
           ) : activeTab === 'Plans & billing' ? (
             <section className="billing-page">
               <div className="billing-summary panel">
