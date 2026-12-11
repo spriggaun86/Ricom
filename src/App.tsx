@@ -403,7 +403,10 @@ export default function App() {
     }
     const prices = (runMode === 'live' ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
       .filter(value => Number.isFinite(value) && value > 0).slice(-120)
-    const sameRuleTests = tests.filter(test => test.ruleType === strategy.ruleType).slice(0, 20)
+    const relevantTests = tests.filter(test =>
+      test.sourceMode === runMode && (runMode !== 'live' || test.marketSymbol === selectedMarket.symbol)
+    ).slice(0, 20)
+    const sameRuleTests = relevantTests.filter(test => test.ruleType === strategy.ruleType)
     const resolved = sameRuleTests.reduce((sum, test) => sum + (test.resolvedSignals || 0), 0)
     const favorable = sameRuleTests.reduce((sum, test) => sum + (test.favorableSignals || 0), 0)
     const context = {
@@ -424,7 +427,7 @@ export default function App() {
         threshold: strategy.threshold,
       },
       testHistory: {
-        sampleTests: tests.slice(0, 20).length,
+        sampleTests: relevantTests.length,
         sameRuleTests: sameRuleTests.length,
         averageFollowThrough: resolved ? Number((favorable / resolved * 100).toFixed(2)) : null,
         totalResolvedSignals: resolved,
