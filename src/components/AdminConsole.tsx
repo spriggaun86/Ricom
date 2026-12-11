@@ -16,6 +16,7 @@ type Metrics = {
   updated_at: string
 }
 type Suggestion = { ruleType: CandleRule; direction: 'rise' | 'fall'; duration: number; percent: number; resolved: number; triggers: number; summary: string }
+type ProtectionSession = { id:string; user_id:string; mode:string; status:string; market_symbol:string; heartbeat_at:string; paused_at:string|null; pause_reason:string|null; created_at:string }
 const rules: CandleRule[] = ['ema-cross','sma-cross','rsi-reversal','macd-cross','bollinger-reversal','stochastic-reversal','breakout','atr-breakout','inside-bar','engulfing','candle-streak','donchian-midline']
 const labels: Record<CandleRule,string> = {
   'ema-cross':'EMA 9/21 trend','sma-cross':'SMA 20/50 trend','rsi-reversal':'RSI 14 reversal','macd-cross':'MACD 12/26/9',
@@ -31,6 +32,8 @@ export default function AdminConsole({ onUseSuggestion, onAskSpriggo }: {
   const [metrics,setMetrics] = useState<Metrics>(blankMetrics)
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
+  const [protectionSessions,setProtectionSessions] = useState<ProtectionSession[]>([])
+  const [protectionError,setProtectionError] = useState('')
   const [ticks,setTicks] = useState<number[]>([])
   const [market,setMarket] = useState({symbol:'1HZ100V',name:'Volatility 100 (1s) Index'})
   const refresh = useCallback(async () => {
@@ -38,6 +41,13 @@ export default function AdminConsole({ onUseSuggestion, onAskSpriggo }: {
     const { data, error: rpcError } = await supabase.rpc('ricom_admin_overview')
     if (rpcError) { setError(rpcError.message); setLoading(false); return }
     setMetrics({ ...blankMetrics, ...(data as Partial<Metrics>) })
+    const { data: sessions, error: sessionsError } = await supabase
+      .from('ricom_protection_sessions')
+      .select('id,user_id,mode,status,market_symbol,heartbeat_at,paused_at,pause_reason,created_at')
+      .order('created_at', { ascending: false })
+      .limit(20)
+    if (sessionsError) setProtectionError(sessionsError.message)
+    else { setProtectionSessions((sessions || []) as ProtectionSession[]); setProtectionError('') }
     setError('')
     setLoading(false)
   }, [])
@@ -89,6 +99,16 @@ export default function AdminConsole({ onUseSuggestion, onAskSpriggo }: {
         <div className="admin-check-row"><span>Admin audit trail</span><b className="admin-warn">NOT IMPLEMENTED</b></div>
       </section>
     </div>
+    <section className="panel admin-protection-sessions">
+      <div className="panel-heading"><div><div className="panel-kicker">DEVICE RELIABILITY · SERVER WATCHDOG</div><h2>Safe-disconnect sessions</h2></div><span className="admin-market-tag">{protectionSessions.filter(item => item.status === 'safe_paused').length} safe-paused</span></div>
+      {protectionError && <div className="admin-alert"><AlertTriangle size={15}/><span>Protection session records unavailable: {protectionError}</span></div>}
+      {protectionSessions.length ? <div className="admin-protection-list">{protectionSessions.map(item => <div className="admin-protection-row" key={item.id}>
+        <div><strong>Account {item.user_id.slice(0,8)} · {item.market_symbol}</strong><small>{item.mode.toUpperCase()} · Last heartbeat {new Date(item.heartbeat_at).toLocaleString()}</small></div>
+        <span className={item.status === 'active' ? 'admin-good' : item.status === 'safe_paused' ? 'admin-warn' : ''}>{item.status.replace('_',' ').toUpperCase()}</span>
+        {item.pause_reason && <small className="admin-protection-reason">{item.pause_reason}</small>}
+      </div>)}</div> : <div className="admin-no-suggestion"><ShieldCheck size={19}/><strong>No monitored sessions yet</strong><span>Customer demo monitoring sessions will appear here. Real broker protection is not active.</span></div>}
+      <p className="billing-footnote">The watchdog pauses a Ricom demo session after three missed heartbeats. These records are not Deriv open-contract records and do not confirm a broker-side exit.</p>
+    </section>
     <section className="panel admin-recommendations">
       <div className="panel-heading"><div><div className="panel-kicker">SPRIGGO · STRATEGY INTELLIGENCE</div><h2>Evidence-ranked strategy suggestions</h2></div><span className="admin-market-tag">{market.name} · {ticks.length} ticks</span></div>
       <MarketTimeline onTicksChange={setTicks} onMarketChange={setMarket}/>

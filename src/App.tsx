@@ -12,6 +12,7 @@ import MarketTimeline from './components/MarketTimeline'
 import AdminConsole from './components/AdminConsole'
 import CandleChart from './components/CandleChart'
 import PaperTradingDesk from './components/PaperTradingDesk'
+import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 
 type Strategy = {
   id: string
@@ -92,6 +93,7 @@ export default function App() {
   const [runMessage, setRunMessage] = useState('Ready to test a tick sequence')
   const [sessionStopped, setSessionStopped] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
+  const [safeDisconnectBlocked, setSafeDisconnectBlocked] = useState(true)
   const [subscription, setSubscription] = useState<any>(null)
   const [subscriptionLoading, setSubscriptionLoading] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -538,7 +540,7 @@ export default function App() {
           </section>}
           {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''}`}>
             <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} />
-            {activeTab === 'Paper trading' && <PaperTradingDesk price={marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} />}
+            {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
             {activeTab === 'Simulation lab' && <CandleChart prices={runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)} />}
             {(activeTab === 'Overview' || activeTab === 'Strategy builder') && <section className="panel builder-panel"><div className="panel-heading"><div><div className="panel-kicker">RULE CONFIGURATION</div><h2>Strategy builder</h2></div><div className="builder-icon"><SlidersHorizontal size={17}/></div></div>
               <div className="field-group"><label>STARTER RULE PRESETS <span className="field-hint inline-hint">Configuration examples only</span></label><div className="preset-buttons strategy-library"><button type="button" key="ema-cross" onClick={() => updateStrategy({name:'EMA trend study',ruleType:'ema-cross' as CandleRule,direction:'rise',duration:3})}>EMA trend</button><button type="button" key="sma-cross" onClick={() => updateStrategy({name:'SMA cross study',ruleType:'sma-cross' as CandleRule,direction:'rise',duration:3})}>SMA cross</button><button type="button" key="rsi-reversal" onClick={() => updateStrategy({name:'RSI reversal study',ruleType:'rsi-reversal' as CandleRule,direction:'rise',duration:3})}>RSI reversal</button><button type="button" key="macd-cross" onClick={() => updateStrategy({name:'MACD study',ruleType:'macd-cross' as CandleRule,direction:'rise',duration:3})}>MACD</button><button type="button" key="bollinger-reversal" onClick={() => updateStrategy({name:'Bollinger study',ruleType:'bollinger-reversal' as CandleRule,direction:'rise',duration:3})}>Bollinger</button><button type="button" key="stochastic-reversal" onClick={() => updateStrategy({name:'Stochastic study',ruleType:'stochastic-reversal' as CandleRule,direction:'rise',duration:3})}>Stochastic</button><button type="button" key="breakout" onClick={() => updateStrategy({name:'Breakout study',ruleType:'breakout' as CandleRule,direction:'rise',duration:3})}>Breakout</button><button type="button" key="atr-breakout" onClick={() => updateStrategy({name:'ATR breakout study',ruleType:'atr-breakout' as CandleRule,direction:'rise',duration:3})}>ATR breakout</button><button type="button" key="inside-bar" onClick={() => updateStrategy({name:'Inside bar study',ruleType:'inside-bar' as CandleRule,direction:'rise',duration:3})}>Inside bar</button><button type="button" key="engulfing" onClick={() => updateStrategy({name:'Engulfing study',ruleType:'engulfing' as CandleRule,direction:'rise',duration:3})}>Engulfing</button><button type="button" key="candle-streak" onClick={() => updateStrategy({name:'Candle streak study',ruleType:'candle-streak' as CandleRule,direction:'rise',duration:3})}>Candle streak</button><button type="button" key="donchian-midline" onClick={() => updateStrategy({name:'Donchian study',ruleType:'donchian-midline' as CandleRule,direction:'rise',duration:3})}>Donchian</button></div></div>
