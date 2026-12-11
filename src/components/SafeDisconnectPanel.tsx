@@ -78,7 +78,7 @@ export default function SafeDisconnectPanel({
 
   useEffect(() => {
     if (!userId || !record?.id || record.status !== 'active' || !supabase) {
-      onBlockedChange(Boolean(userId && record && record.status !== 'active'))
+      onBlockedChange(Boolean(userId && record?.status !== 'active'))
       return
     }
     onBlockedChange(false)
