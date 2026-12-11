@@ -80,7 +80,9 @@ Deno.serve(async (req: Request) => {
 
     let body: Record<string, unknown>;
     try {
-      const parsed: unknown = await req.json();
+      const rawBody = await req.text();
+      if (rawBody.length > 32000) return json({ error: "Request is too large. Shorten the message and try again." }, headers, 413);
+      const parsed: unknown = JSON.parse(rawBody);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Request body must be a JSON object." }, headers, 400);
       body = parsed as Record<string, unknown>;
     } catch {
@@ -111,9 +113,11 @@ Deno.serve(async (req: Request) => {
       ? body.context as Record<string, unknown> : {};
     const mode = raw.mode === "demo" || raw.mode === "live" ? raw.mode : "unknown";
     const market = safeText(raw.market, "Not selected", 120);
-    const latestPrice = positiveNumber(raw.latestPrice);
     const recentObservations = Array.isArray(raw.recentObservations)
       ? raw.recentObservations.slice(-120).map(positiveNumber).filter((n): n is number => n !== null) : [];
+    const latestPrice = recentObservations.length
+      ? recentObservations[recentObservations.length - 1]
+      : positiveNumber(raw.latestPrice);
     const recentCandles = Array.isArray(raw.recentCandles)
       ? raw.recentCandles.slice(-40).map(validCandle).filter((c): c is Candle => c !== null) : [];
     const strategyRaw = raw.strategy && typeof raw.strategy === "object" && !Array.isArray(raw.strategy)
@@ -128,17 +132,36 @@ Deno.serve(async (req: Request) => {
       threshold: finiteNumber(strategyRaw.threshold, 1, 100) ?? 60,
       stake: finiteNumber(strategyRaw.stake, 0, 1000) ?? 0,
     };
-    const testRaw = raw.testHistory && typeof raw.testHistory === "object" && !Array.isArray(raw.testHistory)
-      ? raw.testHistory as Record<string, unknown> : {};
-    const testHistory = {
-      sampleTests: finiteNumber(testRaw.sampleTests, 0, 100) ?? 0,
-      sameRuleTests: finiteNumber(testRaw.sameRuleTests, 0, 100) ?? 0,
-      averageFollowThrough: finiteNumber(testRaw.averageFollowThrough, 0, 100),
-      totalResolvedSignals: finiteNumber(testRaw.totalResolvedSignals, 0, 100000) ?? 0,
-      lastOutcomes: Array.isArray(testRaw.lastOutcomes)
-        ? testRaw.lastOutcomes.slice(0, 12).map(x => safeText(x, "", 30)).filter(Boolean) : [],
-    };
     const marketDataStatus = safeText(raw.marketDataStatus, "Not specified", 180);
+    const marketSymbolRaw = safeText(raw.marketSymbol, mode === "demo" ? "SAMPLE" : "", 32);
+    const marketSymbol = /^[A-Za-z0-9_]+$/.test(marketSymbolRaw) ? marketSymbolRaw : "";
+    let serverTestRows: Record<string, unknown>[] = [];
+    if (mode !== "unknown" && marketSymbol) {
+      const { data: rows, error: historyError } = await authClient
+        .from("strategy_rule_tests")
+        .select("rule_type,source_mode,market_symbol,matching_percent,resolved_signals,favorable_signals,result,direction,created_at")
+        .eq("user_id", user.id)
+        .eq("rule_type", strategy.ruleType)
+        .eq("source_mode", mode)
+        .eq("market_symbol", marketSymbol)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (historyError) console.error("Could not load verified user strategy history", historyError);
+      else serverTestRows = (rows || []) as Record<string, unknown>[];
+    }
+    const resolvedCount = serverTestRows.reduce((sum, row) => sum + (Number.isInteger(row.resolved_signals) && Number(row.resolved_signals) > 0 ? Number(row.resolved_signals) : 0), 0);
+    const favorableCount = serverTestRows.reduce((sum, row) => sum + (Number.isInteger(row.favorable_signals) && Number(row.favorable_signals) > 0 ? Number(row.favorable_signals) : 0), 0);
+    const testHistory = {
+      source: "Supabase rows scoped to the authenticated user, selected rule, market and mode",
+      sampleTests: serverTestRows.length,
+      sameRuleTests: serverTestRows.length,
+      averageFollowThrough: resolvedCount ? Number((favorableCount / resolvedCount * 100).toFixed(2)) : null,
+      totalResolvedSignals: resolvedCount,
+      lastOutcomes: serverTestRows.slice(0, 12).map(row =>
+        safeText(row.result, "unknown", 20) + " · " + safeText(row.direction, "unknown", 10) + " · " +
+        (finiteNumber(row.matching_percent, 0, 100) ?? 0) + "% directional follow-through"
+      ),
+    };
     const marketEvidence = marketReadout(recentObservations, recentCandles);
     const context = {
       access: isAdmin ? "verified administrator" : "standard authenticated user",
@@ -151,7 +174,8 @@ Deno.serve(async (req: Request) => {
       strategy,
       testHistory,
       dataLimitations: [
-        "The client supplied this snapshot; it is not an authenticated broker quote.",
+        "The client supplied this market snapshot; it is not an authenticated broker quote and its timestamp is not independently verified.",
+        "Strategy history is read from this authenticated user's database rows for the selected rule, market and mode; it is still historical backtest evidence, not broker execution evidence.",
         "The short sample cannot establish a durable market regime or expected profitability.",
         "The app's current candle grouping may not match a broker contract's exact expiry or payout mechanics.",
         "No authenticated Deriv account execution data is available to this assistant.",
