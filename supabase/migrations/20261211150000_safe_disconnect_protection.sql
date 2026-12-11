@@ -28,6 +28,7 @@ create index if not exists ricom_protection_sessions_watchdog_idx
 
 alter table public.ricom_protection_sessions enable row level security;
 revoke all privileges on table public.ricom_protection_sessions from public, anon, authenticated;
+grant select on table public.ricom_protection_sessions to authenticated;
 
 drop policy if exists "Users and admins can read protection sessions" on public.ricom_protection_sessions;
 create policy "Users and admins can read protection sessions"
