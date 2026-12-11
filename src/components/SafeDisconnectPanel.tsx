@@ -77,8 +77,8 @@ export default function SafeDisconnectPanel({
   }, [refresh, onBlockedChange])
 
   useEffect(() => {
-    if (!userId || !record?.id || record.status !== 'active' || !supabase) {
-      onBlockedChange(Boolean(userId && record?.status !== 'active'))
+    if (!userId || !record?.id || record.status !== 'active' || !supabase || !online) {
+      onBlockedChange(Boolean(userId && record?.status !== 'active') || !online)
       return
     }
     onBlockedChange(false)
@@ -102,7 +102,7 @@ export default function SafeDisconnectPanel({
       alive = false
       window.clearInterval(timer)
     }
-  }, [userId, record?.id, record?.status, record?.heartbeat_interval_seconds, refresh, onBlockedChange])
+  }, [userId, record?.id, record?.status, record?.heartbeat_interval_seconds, online, refresh, onBlockedChange])
 
   const runAction = async (action: 'start' | 'pause' | 'resume' | 'stop') => {
     if (!supabase || !userId) {
