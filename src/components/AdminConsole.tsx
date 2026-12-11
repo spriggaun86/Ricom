@@ -61,7 +61,7 @@ export default function AdminConsole({ onUseSuggestion }: { onUseSuggestion: (va
     </div>
     {error && <div className="admin-alert"><AlertTriangle size={16}/><span>Admin metrics unavailable: {error}. The server denied or could not complete the admin overview request.</span></div>}
     <div className="admin-metric-grid">
-      <article className="admin-metric panel"><span><Users size={15}/> ONLINE NOW</span><strong>{loading ? '—' : metrics.online_users}</strong><small>Signed-in sessions seen in the last 90 seconds</small></article>
+      <article className="admin-metric panel"><span><Users size={15}/> ONLINE NOW</span><strong>{loading ? '—' : metrics.online_users}</strong><small>Unique signed-in users active in the last 90 seconds</small></article>
       <article className="admin-metric panel"><span><Activity size={15}/> REGISTERED USERS</span><strong>{loading ? '—' : metrics.total_users}</strong><small>All registered Ricom accounts</small></article>
       <article className="admin-metric panel"><span><CheckCircle2 size={15}/> ACTIVE PLANS</span><strong>{loading ? '—' : metrics.active_subscriptions}</strong><small>Verified active subscriptions</small></article>
       <article className="admin-metric panel"><span><Bot size={15}/> STRATEGY TESTS</span><strong>{loading ? '—' : metrics.strategy_tests}</strong><small>Saved historical rule evaluations</small></article>
