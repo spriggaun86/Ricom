@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, Download, FlaskConical, RefreshCw } from 'lucide-react'
 import { backtestCandleStrategy, type BacktestResult, type CandleRule } from '../lib/candleEngine'
 import { buildDerivHistoryRequest, DERIV_CANDLE_GRANULARITIES, parseDerivCandles } from '../lib/derivHistory'
@@ -22,6 +22,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
   const [result, setResult] = useState<BacktestResult | null>(null)
   const [candleCount, setCandleCount] = useState(0)
   const socketRef = useRef<WebSocket | null>(null)
+  useEffect(() => () => { socketRef.current?.close(); socketRef.current = null }, [])
 
   const run = () => {
     if (loading) return
