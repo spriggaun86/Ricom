@@ -52,14 +52,15 @@ export type TimedCandle = Candle & { startEpoch:number; endEpoch:number }
 export type BacktestTrade = { signalEpoch:number; entryEpoch:number; expiryEpoch:number; entryPrice:number; exitPrice:number; outcome:'win'|'loss'|'tie'; profit:number }
 export type WinRateEvidence = {
  decisiveWinRate:number|null
- breakEvenWinRate:number
+ breakEvenWinRate:number|null
  edgePercentagePoints:number|null
  wilson95:{lower:number;upper:number}|null
 }
 export function calculateWinRateEvidence(wins:number,losses:number,payoutRate:number):WinRateEvidence{
- const breakEvenWinRate=100/(1+payoutRate)
+ const validPayout=Number.isFinite(payoutRate)&&payoutRate>0
+ const breakEvenWinRate=validPayout?100/(1+payoutRate):null
  const n=wins+losses
- if(!Number.isInteger(wins)||!Number.isInteger(losses)||wins<0||losses<0||!Number.isFinite(payoutRate)||payoutRate<=0||n===0){
+ if(!Number.isInteger(wins)||!Number.isInteger(losses)||wins<0||losses<0||!validPayout||n===0){
   return {decisiveWinRate:null,breakEvenWinRate,edgePercentagePoints:null,wilson95:null}
  }
  const p=wins/n,z=1.96,z2=z*z,denominator=1+z2/n
@@ -68,7 +69,7 @@ export function calculateWinRateEvidence(wins:number,losses:number,payoutRate:nu
  return {
   decisiveWinRate:p*100,
   breakEvenWinRate,
-  edgePercentagePoints:(p*100)-breakEvenWinRate,
+  edgePercentagePoints:(p*100)-(breakEvenWinRate as number),
   wilson95:{lower:Math.max(0,(center-margin)/denominator)*100,upper:Math.min(1,(center+margin)/denominator)*100},
  }
 }
