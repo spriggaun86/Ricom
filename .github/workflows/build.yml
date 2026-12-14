@@ -17,6 +17,14 @@ jobs:
       # Reproducible install from the lockfile. Falls back to `npm install` only until
       # package-lock.json is committed (generate it with `npm install`).
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Preserve generated npm lockfile for repository commit
+        if: hashFiles('package-lock.json') == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ricom-generated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Run strategy engine tests
