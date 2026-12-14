@@ -12,7 +12,7 @@ Ricom is a strategy-research and demo/paper-trading beta until authenticated Der
 4. Confirm the spriggo-chat function is ACTIVE with JWT verification enabled. Verify SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and GROQ_API_KEY exist as server-side secrets. Never expose service-role or Groq keys in Vite variables.
 5. Verify the production Site URL and redirect allowlist in Supabase Auth. Confirm the email OTP template includes the token placeholder and that production SMTP delivers signup and recovery emails.
 6. Confirm leaked-password protection is enabled in Supabase Auth before public onboarding.
-7. Confirm the Cloudflare deployment uses the intended branch, npm run build, and dist output. The _headers file must be included in the deployed static assets.
+7. Confirm the Cloudflare deployment uses the intended branch, npm run build, and dist output. The public/_headers file must be copied into the deployed static assets. Cloudflare Workers Static Assets applies these rules to static-file responses; any future Worker-generated responses must set the same headers in the Worker response.
 
 ## Smoke test
 
