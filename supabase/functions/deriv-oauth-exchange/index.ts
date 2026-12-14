@@ -22,41 +22,7 @@ const json = (body: unknown, headers: HeadersInit, status = 200) =>
   new Response(JSON.stringify(body), { status, headers });
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const decodeBase64 = (value: string) => {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-};
-
-async function encryptToken(token: string, userId: string, rawKey: Uint8Array) {
-  const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const additionalData = new TextEncoder().encode("ricom:deriv-token:v1:" + userId);
-  const encrypted = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData, tagLength: 128 },
-    key,
-    new TextEncoder().encode(token),
-  );
-  return { ciphertext: base64(new Uint8Array(encrypted)), iv: base64(iv) };
-}
-
-function safeAccounts(payload: unknown): Record<string, unknown>[] {
-  if (!isRecord(payload)) return [];
-  const root = isRecord(payload.data) ? payload.data : payload;
-  const rows = Array.isArray(root.accounts) ? root.accounts : Array.isArray(payload.data) ? payload.data : [];
-  return rows.slice(0, 30).flatMap((row) => {
-    if (!isRecord(row)) return [];
-    const id = typeof row.account_id === "string" ? row.account_id
-      : typeof row.id === "string" ? row.id : null;
-    if (!id || id.length > 128) return [];
-    const loginid = typeof row.loginid === "string" ? row.loginid.slice(0, 64) : null;
-    const currency = typeof row.currency === "string" ? row.currency.slice(0, 12) : null;
-    const accountType = typeof row.account_type === "string" ? row.account_type.slice(0, 32) : null;
-    const balance = typeof row.balance === "number" && Number.isFinite(row.balance) ? row.balance : null;
-    return [{ account_id: id, loginid, currency, account_type: accountType, balance }];
-  });
-}
+import { encryptDerivToken, safeDerivAccounts } from "../_shared/derivVault.ts";
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
@@ -149,7 +115,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Deriv returned an invalid authorization response." }, headers, 502);
     }
 
-    const encrypted = await encryptToken(tokenPayload.access_token, user.id, encryptionKeyBytes);
+    const encrypted = await encryptDerivToken(tokenPayload.access_token, user.id, encryptionKeyBytes);
     const expiresAt = new Date(Date.now() + tokenPayload.expires_in * 1000).toISOString();
 
     // Account discovery is best-effort: a transient account API failure must not burn the
@@ -163,7 +129,7 @@ Deno.serve(async (req: Request) => {
         signal: AbortSignal.timeout(10000),
       });
       if (accountResponse.ok) {
-        accounts = safeAccounts(await accountResponse.json());
+        accounts = safeDerivAccounts(await accountResponse.json());
         accountsCheckedAt = new Date().toISOString();
         accountsAvailable = true;
       } else {
