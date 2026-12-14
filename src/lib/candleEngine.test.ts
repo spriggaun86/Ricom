@@ -35,4 +35,23 @@ describe('candle strategy engine',()=>{
   expect('error'in result).toBe(true)
  })
 
+ it('splits history chronologically and only counts held-out signals out of sample',()=>{
+  const candles:TimedCandle[]=Array.from({length:150},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:102+i,low:100+i,close:101+i}))
+  const result=backtestCandleStrategyWithValidation(candles,'candle-streak','rise',1,1,.8)
+  expect('error'in result).toBe(false)
+  if(!('error'in result)){
+   expect(result.trainingCandles).toBe(105)
+   expect(result.outOfSampleCandles).toBe(45)
+   expect(result.training.trades.length).toBeGreaterThan(0)
+   expect(result.outOfSample.trades.length).toBeGreaterThan(0)
+   expect(result.outOfSample.trades.every(trade=>trade.signalEpoch>result.splitEpoch)).toBe(true)
+  }
+ })
+ it('rejects too little history and invalid split ratios',()=>{
+  const candles:TimedCandle[]=Array.from({length:80},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:102+i,low:100+i,close:101+i}))
+  expect('error'in backtestCandleStrategyWithValidation(candles,'candle-streak','rise',1,1,.8)).toBe(true)
+  const enough:TimedCandle[]=Array.from({length:120},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:102+i,low:100+i,close:101+i}))
+  expect('error'in backtestCandleStrategyWithValidation(enough,'candle-streak','rise',1,1,.8,.9)).toBe(true)
+ })
+
 })
