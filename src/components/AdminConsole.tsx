@@ -85,7 +85,7 @@ export default function AdminConsole({ onUseSuggestion, onAskSpriggo }: {
       <section className="panel admin-broker-card">
         <div className="panel-heading"><div><div className="panel-kicker">BROKER CONNECTIVITY</div><h2>Deriv execution status</h2></div><span className="admin-state pending"><WifiOff size={13}/> NOT CONNECTED</span></div>
         <div className="admin-big-status">Public market feed <b className="admin-good"><Wifi size={13}/> READ-ONLY</b></div>
-        <p>Ricom can stream Deriv prices and available contracts. Authenticated account sessions, proposal validation, order placement, deal monitoring and real-money reconciliation are not connected yet.</p>
+        <p>Ricom can stream Deriv prices, fetch historical candles and request public CALL/PUT price proposals. Authenticated account sessions, contract purchases, deal monitoring and real-money reconciliation are not connected yet.</p>
         <div className="admin-deal-count"><span>REAL DERIV DEALS</span><strong>Unavailable</strong><small>No authenticated execution service is connected. Paper trades are not included in this figure.</small></div>
         <div className="admin-deal-count"><span>LIVE TRADE CONTROL</span><strong>Disabled safely</strong><small>Will remain disabled until the Deriv OAuth/token flow, server-side order gateway and kill switch pass testing.</small></div>
       </section>
@@ -93,7 +93,7 @@ export default function AdminConsole({ onUseSuggestion, onAskSpriggo }: {
         <div className="panel-heading"><div><div className="panel-kicker">PLATFORM READINESS</div><h2>Operational checks</h2></div><ShieldCheck size={18}/></div>
         <div className="admin-check-row"><span>Admin role verified by database RPC</span><b className="admin-good">SERVER-SIDE</b></div>
         <div className="admin-check-row"><span>Online presence heartbeat</span><b className="admin-good">ENABLED</b></div>
-        <div className="admin-check-row"><span>Deriv public market data</span><b className="admin-good">READ-ONLY</b></div>
+        <div className="admin-check-row"><span>Deriv candles & public price proposals</span><b className="admin-good">READ-ONLY</b></div>
         <div className="admin-check-row"><span>Real-money broker execution</span><b className="admin-warn">NOT READY</b></div>
         <div className="admin-check-row"><span>Payments and subscription activation</span><b className="admin-warn">NOT READY</b></div>
         <div className="admin-check-row"><span>Admin audit trail</span><b className="admin-warn">NOT IMPLEMENTED</b></div>
