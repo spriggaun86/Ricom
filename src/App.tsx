@@ -99,13 +99,14 @@ const sampleTicks = Array.from({ length: 360 }, (_, i) => (100 + Math.sin(i / 6)
 export default function App() {
   const [session, setSession] = useState<any>(null)
   const [authOpen, setAuthOpen] = useState(false)
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signup')
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset'>('signup')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const [authMessage, setAuthMessage] = useState('')
   const [awaitingEmailOtp, setAwaitingEmailOtp] = useState(false)
   const [emailOtp, setEmailOtp] = useState('')
+  const authDialogRef = useRef<HTMLDivElement>(null)
   const [activeTab, setActiveTab] = useState('Overview')
   const [strategy, setStrategy] = useState<Strategy>(starter)
   const [strategies, setStrategies] = useState<Strategy[]>(() => loadGuestList(GUEST_STRATEGIES_KEY, normalizeGuestStrategy))
@@ -137,7 +138,14 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return
     void supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next)
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('reset')
+        setAuthOpen(true)
+        setAuthMessage('Choose a new password for your Ricom account.')
+      }
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -158,6 +166,23 @@ export default function App() {
       void client.rpc('ricom_presence_offline')
     }
   }, [session?.user?.id])
+
+  useEffect(() => {
+    if (!authOpen) return
+    const dialog = authDialogRef.current
+    dialog?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)')?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setAuthOpen(false); return }
+      if (event.key !== 'Tab' || !dialog) return
+      const items = Array.from(dialog.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [authOpen])
 
   useEffect(() => {
     if (!session || !awaitingEmailOtp) return
@@ -408,37 +433,82 @@ export default function App() {
     if (!supabase) { setAuthMessage('Authentication is not configured yet.'); return }
     setAuthBusy(true)
     setAuthMessage('')
-    if (awaitingEmailOtp) {
-      const { error } = await supabase.auth.verifyOtp({ email, token: emailOtp.trim(), type: 'signup' })
-      setAuthBusy(false)
-      if (error) { setAuthMessage(error.message); return }
-      setAwaitingEmailOtp(false)
-      setEmailOtp('')
-      setPassword('')
-      setAuthMessage('Email confirmed. Your Ricom account is ready.')
-      setAuthOpen(false)
-      return
-    }
-    const result = authMode === 'signup'
-      ? await supabase.auth.signUp({
-          email,
+    try {
+      if (authMode === 'reset') {
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) throw error
+        setPassword('')
+        setAuthOpen(false)
+        setAuthMode('signin')
+        setAuthMessage('Password updated. You can now use your new password.')
+        return
+      }
+      if (awaitingEmailOtp) {
+        const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: emailOtp.trim(), type: 'signup' })
+        if (error) throw error
+        setAwaitingEmailOtp(false)
+        setEmailOtp('')
+        setPassword('')
+        setAuthMessage('Email confirmed. Your Ricom account is ready.')
+        setAuthOpen(false)
+        return
+      }
+      if (authMode === 'signup') {
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
           password,
           options: { emailRedirectTo: window.location.origin },
         })
-      : await supabase.auth.signInWithPassword({ email, password })
-    setAuthBusy(false)
-    if (result.error) { setAuthMessage(result.error.message); return }
-    if (authMode === 'signin') {
+        if (error) throw error
+        setAwaitingEmailOtp(true)
+        setPassword('')
+        setAuthMessage('We sent a six-digit confirmation code to your email. Enter it here to activate your account.')
+        return
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      if (error) throw error
       setAuthOpen(false)
       setPassword('')
       setAuthMessage('Signed in successfully.')
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Authentication failed. Please try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  const resendConfirmation = async () => {
+    if (!supabase || !email.trim() || authBusy) return
+    setAuthBusy(true)
+    setAuthMessage('')
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: window.location.origin } })
+      if (error) throw error
+      setAuthMessage('A new confirmation code has been sent. Check your inbox and spam folder.')
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Could not resend the code. Please wait and try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  const sendPasswordReset = async () => {
+    if (!supabase || !email.trim() || authBusy) {
+      setAuthMessage('Enter your account email first.')
       return
     }
-    setAwaitingEmailOtp(true)
-    setPassword('')
-    setAuthMessage('We sent a six-digit confirmation code to your email. Enter it here to activate your account.')
+    setAuthBusy(true)
+    setAuthMessage('')
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+      if (error) throw error
+      setAuthMessage('If an account exists for that email, a password-reset link has been sent.')
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Could not send the reset email. Please try again.')
+    } finally {
+      setAuthBusy(false)
+    }
   }
-  const signOut = async () => { const { error } = await supabase?.auth.signOut() || {}; if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }; setSession(null); setAuthOpen(false); setRunMessage('Signed out. Account data is no longer shown.') }
 
   const handleAssistantSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -642,7 +712,27 @@ export default function App() {
           <Sparkles size={17}/><span>Ask Spriggo</span>
         </button>
       </div>
-      {authOpen && <div className="modal-backdrop" onClick={() => setAuthOpen(false)}><div className="auth-modal" onClick={e => e.stopPropagation()}><button className="modal-close icon-btn" onClick={() => setAuthOpen(false)}><X size={18}/></button><div className="brand modal-brand"><div className="brand-mark"><Activity size={19}/></div><span>ricom<span className="brand-dot">.</span></span></div><h2>{awaitingEmailOtp ? 'Confirm your email' : authMode === 'signup' ? 'Create your workspace' : 'Welcome back'}</h2><p>{awaitingEmailOtp ? 'Enter the six-digit code we sent to your email address.' : 'Sign in to sync your saved strategy configurations.'}</p><form onSubmit={authenticate}>{awaitingEmailOtp ? <><label>EMAIL CONFIRMATION CODE</label><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456"/></> : <><label>EMAIL ADDRESS</label><input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/><label>PASSWORD</label><input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters"/></>}<button className="button button-primary auth-submit" disabled={authBusy}>{authBusy ? 'Please wait…' : awaitingEmailOtp ? 'Verify email' : authMode === 'signup' ? 'Create account' : 'Sign in'}</button></form>{authMessage && <div className="auth-message">{authMessage}</div>}{!awaitingEmailOtp && <div className="auth-switch">{authMode === 'signup' ? 'Already have an account?' : 'New to Ricom?'} <button onClick={() => {setAuthMode(authMode === 'signup' ? 'signin' : 'signup');setAuthMessage('')}}>{authMode === 'signup' ? 'Sign in' : 'Create account'}</button></div>}{awaitingEmailOtp && <div className="auth-switch"><button onClick={() => {setAwaitingEmailOtp(false);setEmailOtp('');setAuthMessage('')}}>Back to sign in</button></div>}<small className="auth-note">Account access syncs your strategy settings and plan status.</small></div></div>}
+      {authOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setAuthOpen(false) }}>
+        <div ref={authDialogRef} className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-dialog-title" aria-describedby="auth-dialog-description" tabIndex={-1}>
+          <button type="button" className="modal-close icon-btn" aria-label="Close sign-in dialog" onClick={() => setAuthOpen(false)}><X size={18}/></button>
+          <div className="brand modal-brand"><div className="brand-mark"><Activity size={19}/></div><span>ricom<span className="brand-dot">.</span></span></div>
+          <h2 id="auth-dialog-title">{awaitingEmailOtp ? 'Confirm your email' : authMode === 'reset' ? 'Choose a new password' : authMode === 'signup' ? 'Create your workspace' : 'Welcome back'}</h2>
+          <p id="auth-dialog-description">{awaitingEmailOtp ? 'Enter the six-digit code we sent to your email address.' : authMode === 'reset' ? 'Use a new password you have not used elsewhere.' : 'Sign in to sync your saved strategy configurations.'}</p>
+          <form onSubmit={authenticate}>
+            {awaitingEmailOtp ? <><label htmlFor="auth-email-code">EMAIL CONFIRMATION CODE</label><input id="auth-email-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="123456"/></> : <>
+              {authMode !== 'reset' && <><label htmlFor="auth-email">EMAIL ADDRESS</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/> </>}
+              <label htmlFor="auth-password">{authMode === 'reset' ? 'NEW PASSWORD' : 'PASSWORD'}</label><input id="auth-password" type="password" autoComplete={authMode === 'reset' || authMode === 'signup' ? 'new-password' : 'current-password'} required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters"/>
+            </>}
+            <button className="button button-primary auth-submit" disabled={authBusy}>{authBusy ? 'Please wait…' : awaitingEmailOtp ? 'Verify email' : authMode === 'reset' ? 'Update password' : authMode === 'signup' ? 'Create account' : 'Sign in'}</button>
+          </form>
+          {authMessage && <div className="auth-message" role="status" aria-live="polite">{authMessage}</div>}
+          {!awaitingEmailOtp && authMode === 'signin' && <div className="auth-switch"><button type="button" disabled={authBusy} onClick={sendPasswordReset}>Forgot password?</button></div>}
+          {!awaitingEmailOtp && authMode !== 'reset' && <div className="auth-switch">{authMode === 'signup' ? 'Already have an account?' : 'New to Ricom?'} <button type="button" onClick={() => {setAuthMode(authMode === 'signup' ? 'signin' : 'signup');setAuthMessage('')}}>{authMode === 'signup' ? 'Sign in' : 'Create account'}</button></div>}
+          {awaitingEmailOtp && <div className="auth-switch"><button type="button" disabled={authBusy} onClick={resendConfirmation}>Resend confirmation code</button><span> · </span><button type="button" onClick={() => {setAwaitingEmailOtp(false);setEmailOtp('');setAuthMessage('')}}>Back to sign in</button></div>}
+          {authMode === 'reset' && <div className="auth-switch"><button type="button" onClick={() => {setAuthMode('signin');setPassword('');setAuthMessage('')}}>Back to sign in</button></div>}
+          <small className="auth-note">Account access syncs your strategy settings and plan status.</small>
+        </div>
+      </div>
     </div>
   )
 }
