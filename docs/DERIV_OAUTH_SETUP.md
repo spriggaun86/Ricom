@@ -1,0 +1,57 @@
+# Deriv OAuth connection setup
+
+This is the server-side foundation for connecting a signed-in Ricom user to Deriv. It exchanges the one-time authorization code, discovers account metadata, encrypts the access token with AES-256-GCM, and stores it in a service-role-only table. The response never contains the access token.
+
+## Required provider setup
+
+1. Register Ricom as an OAuth 2.0 application in Deriv.
+2. Set the registered HTTPS redirect URI to the exact Ricom callback route. The same URI must be configured in the frontend and in Supabase.
+3. Select only the OAuth scopes required for the features being enabled. The current authorization builder defaults to `account_manage trade`; do not request payment scope for this connection.
+4. Record the Deriv client ID. Do not put a client secret or token in frontend code.
+
+Deriv's current OAuth guide documents the authorization-code + PKCE exchange with `client_id`, `code`, `code_verifier`, and `redirect_uri` in the form body. It does not document a client-secret parameter for this flow. Re-check Deriv's official OAuth guide if its registration flow changes.
+
+## Supabase Edge Function secrets
+
+Configure these in Supabase Dashboard → Edge Functions → Secrets (or the equivalent project secrets page):
+
+- `DERIV_OAUTH_CLIENT_ID`: registered Deriv OAuth client ID.
+- `DERIV_OAUTH_REDIRECT_URI`: exact HTTPS callback URI registered with Deriv.
+- `RICOM_DERIV_TOKEN_ENCRYPTION_KEY`: a fresh base64-encoded 32-byte random key.
+- Existing project-provided `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` must be available to the function runtime.
+- `ALLOWED_ORIGINS` (optional): comma-separated exact HTTPS origins for the production Ricom domain. The workers.dev origin and local development origins are already allowed.
+
+Generate the encryption key locally with a cryptographically secure generator, for example:
+
+```sh
+openssl rand -base64 32
+```
+
+Copy the result directly into the Supabase secret field. Never paste it into chat, commit it, add it to a `.env` file tracked by Git, or use the same key for another environment. Keep a secure offline backup: losing this key makes stored Deriv tokens unrecoverable. Rotating it requires decrypting and re-encrypting every stored token before replacing the old key.
+
+## Deployment order
+
+1. Review and apply migration `20261214130000_deriv_oauth_token_vault.sql` only after reconciling the project's existing migration history. Do not run a blind `db push`.
+2. Configure the secrets above.
+3. Deploy both `deriv-oauth-start` and `deriv-oauth-exchange` with JWT verification enabled.
+4. Verify the function is active and that unauthenticated requests receive 401.
+5. Before redirecting to Deriv, the frontend must call `deriv-oauth-start` with the generated CSRF `state` using the signed-in Supabase session. The function stores only its SHA-256 hash, binds it to the authenticated user, and expires it after ten minutes.
+6. Complete frontend callback integration so it consumes the pending PKCE attempt once and immediately POSTs `code`, `codeVerifier`, and `state` to `deriv-oauth-exchange` using the same signed-in Supabase session. The exchange endpoint atomically consumes the matching server-side state before contacting Deriv.
+6. Test with a Deriv demo account. Confirm the token is not returned to the browser, browser roles cannot SELECT the vault table, and only the signed-in user's account metadata is returned.
+7. Revoke/disconnect and token-expiry handling must be implemented before calling the connection lifecycle complete.
+
+## Security properties and limits
+
+- The Edge Function requires a valid Supabase user JWT and resolves ownership with `auth.getUser`; it never accepts a user ID from the request.
+- A database-backed limit permits at most three OAuth start/exchange attempts per authenticated user per minute.
+- A one-time SHA-256 state hash is registered server-side before redirect, bound to the signed-in Ricom user, expires after ten minutes, and is atomically consumed by the exchange endpoint.
+- The access token is encrypted with AES-256-GCM, a fresh 96-bit IV, and user-bound additional authenticated data before storage.
+- The vault table has RLS enabled, no user-facing policies, and no table privileges for `anon` or `authenticated`. Only `service_role` can access it.
+- Provider errors and credentials are not logged. Responses use `Cache-Control: no-store`.
+- Account discovery is best-effort. A successful token exchange is saved even if the account-list endpoint is temporarily unavailable.
+- Deriv does not issue refresh tokens. On expiry or a 401, the user must authorize again.
+- This does not place orders, subscribe to open contracts, close deals, reconcile transactions, or enable live trading. Live execution remains disabled.
+
+## Not yet complete
+
+The frontend callback is not yet wired to this endpoint. Token retrieval/decryption for authenticated broker API calls, account selection, disconnect/revocation, token expiry UX, fresh WebSocket OTP acquisition, demo-only order lifecycle, server-side risk checks, and deal reconciliation are separate work. Do not enable real-money trading.

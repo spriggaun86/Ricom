@@ -14,10 +14,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - run: npm ci
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Run strategy engine tests
         run: npm test
+      - name: Type-check Deriv OAuth Edge Functions
+        run: deno check --node-modules-dir=auto supabase/functions/deriv-oauth-start/index.ts supabase/functions/deriv-oauth-exchange/index.ts
+      - name: Test Deriv token vault encryption and metadata filtering
+        run: deno test --node-modules-dir=auto supabase/functions/_shared/derivVault.deno.ts
       - name: Build production app
         run: npm run build
