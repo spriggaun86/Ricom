@@ -16,6 +16,8 @@ type ConnectionStatus = {
   accounts?: DerivAccount[]
   tokenExpiresAt?: string | null
   accountsLastCheckedAt?: string | null
+  accountListingEnabled?: boolean
+  tradeScopeRequested?: boolean
   tradingEnabled?: false
 }
 
@@ -49,6 +51,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         accounts: Array.isArray(data?.accounts) ? data.accounts : [],
         tokenExpiresAt: typeof data?.tokenExpiresAt === 'string' ? data.tokenExpiresAt : null,
         accountsLastCheckedAt: typeof data?.accountsLastCheckedAt === 'string' ? data.accountsLastCheckedAt : null,
+        accountListingEnabled: data?.accountListingEnabled === true,
+        tradeScopeRequested: data?.tradeScopeRequested === true,
         tradingEnabled: false,
       })
     } catch (error) {
@@ -96,6 +100,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         accounts: Array.isArray(data?.accounts) ? data.accounts : [],
         tokenExpiresAt: typeof data?.tokenExpiresAt === 'string' ? data.tokenExpiresAt : null,
         accountsLastCheckedAt: typeof data?.accountsLastCheckedAt === 'string' ? data.accountsLastCheckedAt : null,
+        accountListingEnabled: data?.accountListingEnabled === true,
+        tradeScopeRequested: data?.tradeScopeRequested === true,
         tradingEnabled: false,
       })
       setMessage(typeof data?.message === 'string' ? data.message : 'Deriv account connected securely.')
@@ -148,7 +154,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       <p className="billing-footnote">Authorize Ricom through Deriv. Your access token is exchanged and encrypted on the server; it is never stored in browser storage or returned to this page.</p>
       {!userId && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Sign in to Ricom to connect a Deriv account.</div>}
       {userId && !configured && <div className="deriv-connect-notice"><Activity size={17}/> OAuth setup is pending. The Deriv client ID and exact registered HTTPS callback URL have not been added to the frontend environment.</div>}
-      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Account access is available to Ricom's backend only.</span></div>}
+      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Trading permission has not been requested.</span></div>}
+      {status.connected && status.accountListingEnabled === false && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Account listing and authenticated WebSocket access stay off until Ricom's demo execution controls are approved. No trading permission has been requested.</div>}
       {!!status.accounts?.length && <div className="deriv-account-list">
         {status.accounts.map(account => <div className="deriv-account-card" key={account.account_id}>
           <div className="deriv-account-icon"><Wallet size={18}/></div>
