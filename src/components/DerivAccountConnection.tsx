@@ -95,6 +95,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         connected: data?.connected === true,
         accounts: Array.isArray(data?.accounts) ? data.accounts : [],
         tokenExpiresAt: typeof data?.tokenExpiresAt === 'string' ? data.tokenExpiresAt : null,
+        accountsLastCheckedAt: typeof data?.accountsLastCheckedAt === 'string' ? data.accountsLastCheckedAt : null,
         tradingEnabled: false,
       })
       setMessage(typeof data?.message === 'string' ? data.message : 'Deriv account connected securely.')
@@ -152,9 +153,10 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         {status.accounts.map(account => <div className="deriv-account-card" key={account.account_id}>
           <div className="deriv-account-icon"><Wallet size={18}/></div>
           <div className="deriv-account-info"><strong>{account.loginid || account.account_id}</strong><small>{account.account_type || 'Deriv account'} · {account.currency || 'Currency unavailable'}</small></div>
-          <div className="deriv-account-balance"><strong>{account.balance === null ? '—' : account.balance.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + (account.currency || '')}</strong><small>Broker-reported balance</small></div>
+          <div className="deriv-account-balance"><strong>{account.balance === null ? '—' : account.balance.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + (account.currency || '')}</strong><small>Last reported balance</small></div>
         </div>)}
       </div>}
+      {status.accountsLastCheckedAt && <div className="settings-row"><span>Account data last checked</span><strong>{new Date(status.accountsLastCheckedAt).toLocaleString()}</strong></div>}
       {status.connected && status.tokenExpiresAt && <div className="settings-row"><span>Authorization expires</span><strong>{new Date(status.tokenExpiresAt).toLocaleString()}</strong></div>}
       <div className="deriv-connect-actions">
         <button className="button button-primary" onClick={() => void connect()} disabled={!userId || !configured || connecting}>
