@@ -35,14 +35,16 @@ Copy the result directly into the Supabase secret field. Never paste it into cha
 2. Configure the secrets above.
 3. Deploy `deriv-oauth-exchange` with JWT verification enabled.
 4. Verify the function is active and that unauthenticated requests receive 401.
-5. Complete frontend callback integration so it consumes the pending PKCE attempt once and immediately POSTs only `code` and `codeVerifier` to this function using the signed-in Supabase session.
+5. Before redirecting to Deriv, the frontend must call `deriv-oauth-start` with the generated CSRF `state` using the signed-in Supabase session. The function stores only its SHA-256 hash, binds it to the authenticated user, and expires it after ten minutes.
+6. Complete frontend callback integration so it consumes the pending PKCE attempt once and immediately POSTs `code`, `codeVerifier`, and `state` to `deriv-oauth-exchange` using the same signed-in Supabase session. The exchange endpoint atomically consumes the matching server-side state before contacting Deriv.
 6. Test with a Deriv demo account. Confirm the token is not returned to the browser, browser roles cannot SELECT the vault table, and only the signed-in user's account metadata is returned.
 7. Revoke/disconnect and token-expiry handling must be implemented before calling the connection lifecycle complete.
 
 ## Security properties and limits
 
 - The Edge Function requires a valid Supabase user JWT and resolves ownership with `auth.getUser`; it never accepts a user ID from the request.
-- A database-backed limit permits at most three exchange attempts per authenticated user per minute.
+- A database-backed limit permits at most three OAuth start/exchange attempts per authenticated user per minute.
+- A one-time SHA-256 state hash is registered server-side before redirect, bound to the signed-in Ricom user, expires after ten minutes, and is atomically consumed by the exchange endpoint.
 - The access token is encrypted with AES-256-GCM, a fresh 96-bit IV, and user-bound additional authenticated data before storage.
 - The vault table has RLS enabled, no user-facing policies, and no table privileges for `anon` or `authenticated`. Only `service_role` can access it.
 - Provider errors and credentials are not logged. Responses use `Cache-Control: no-store`.
