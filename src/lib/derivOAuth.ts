@@ -47,7 +47,7 @@ export function buildDerivAuthorizationUrl(input: {
     throw new Error('Deriv OAuth configuration is incomplete')
   }
 
-  const scopes = [...new Set(input.scopes ?? ['account_manage', 'trade'])]
+  const scopes = [...new Set(input.scopes ?? ['account_manage'])]
   if (scopes.length === 0) throw new Error('At least one Deriv OAuth scope is required')
 
   const url = new URL(AUTHORIZATION_ENDPOINT)
@@ -87,9 +87,10 @@ export function parseDerivOAuthCallback(url: string, expectedState: string): Der
   return { ok: true, code }
 }
 
-
 const OAUTH_SESSION_KEY = 'ricom.deriv.oauth.pending.v1'
 const OAUTH_SESSION_TTL_MS = 10 * 60 * 1000
+const PKCE_VERIFIER_PATTERN = /^[A-Za-z0-9_-]{43,128}$/
+const OAUTH_STATE_PATTERN = /^[a-f0-9]{64}$/
 
 type OAuthSessionStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -144,11 +145,14 @@ export function consumeDerivOAuthCallback(
     return { ok: false, reason: 'invalid_session' }
   }
 
-  if (typeof pending.verifier !== 'string' || typeof pending.state !== 'string' ||
-      typeof pending.expiresAt !== 'number' || !Number.isFinite(pending.expiresAt)) {
+  if (!pending || typeof pending !== 'object' ||
+      typeof pending.verifier !== 'string' || !PKCE_VERIFIER_PATTERN.test(pending.verifier) ||
+      typeof pending.state !== 'string' || !OAUTH_STATE_PATTERN.test(pending.state) ||
+      typeof pending.expiresAt !== 'number' || !Number.isSafeInteger(pending.expiresAt)) {
     return { ok: false, reason: 'invalid_session' }
   }
-  if (now > pending.expiresAt) return { ok: false, reason: 'expired' }
+  // Match the server's strict expires_at > now check; an attempt is invalid at its expiry instant.
+  if (now >= pending.expiresAt) return { ok: false, reason: 'expired' }
 
   const parsed = parseDerivOAuthCallback(callbackUrl, pending.state)
   if (!parsed.ok) return parsed
