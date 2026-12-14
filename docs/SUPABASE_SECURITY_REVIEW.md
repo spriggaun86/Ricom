@@ -53,6 +53,8 @@ Current Supabase Security Advisor findings:
 
 These privileged RPCs are intentional in the current design, but their actor checks, empty search_path, ownership restrictions and grants must be preserved and re-reviewed whenever the functions change. Do not suppress the warnings without a documented reason.
 
+The five private protection implementation functions are also SECURITY DEFINER with an empty search_path and are executable by authenticated at the PostgreSQL grant level. Each function derives the actor from auth.uid(), restricts updates to that user's session, and the start function rejects live mode and enforces the $10/$25/one-position demo profile. The database catalog query cannot establish which schemas are exposed by the hosted PostgREST API; verify in Supabase API Settings that private is not in the exposed schemas list. Keep private excluded.
+
 ## spriggo-chat Edge Function
 
 The deployed function matches the repository source. Supabase reports it ACTIVE with verify_jwt enabled. Code review confirms it:
