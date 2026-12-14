@@ -34,7 +34,7 @@ export function evaluateAdminResearchProfile(prices: number[], profile: AdminRes
     return total / length
   }
   let triggers = 0, resolved = 0, favorable = 0
-  for (let i = profile.slow - 1; i < prices.length - profile.horizon; i++) {
+  for (let i = profile.slow; i < prices.length - profile.horizon; i++) {
     const fastNow = average(i, profile.fast)
     const slowNow = average(i, profile.slow)
     const fastPrev = average(i - 1, profile.fast)
