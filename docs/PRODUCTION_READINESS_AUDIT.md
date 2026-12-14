@@ -220,3 +220,18 @@ schema but not exercised end to end. Items marked open need a person with dashbo
 ## Audit conclusion
 
 Ricom is progressing toward a credible strategy-research product, and the admin/presence foundation is now stronger. It is not yet a “perfect trading bot” and should not be marketed as one. The largest remaining work is authenticated Deriv demo execution, a server-authoritative risk and trade lifecycle, realistic strategy validation, global billing infrastructure and production operations. These are core financial-system features, not cosmetic finishing touches.
+
+
+## 14 December 2026 hardening and release status
+
+The production-hardening PR was merged as commit 05c777c. The post-merge GitHub workflow completed successfully with strict npm ci, zero high-severity audit findings (0 vulnerabilities), 42 tests passing across 6 files, and a successful TypeScript/Vite production build. package-lock.json is committed.
+
+The auth flow now includes signup-code resend, password-reset email, password-recovery update, keyboard dialog focus handling, and robust request error cleanup. The application has a global render error boundary. Cloudflare static security headers are shipped from public/_headers, and a post-deploy smoke workflow is included.
+
+The spriggo-chat Edge Function was deployed after merge as version 7; Supabase reports ACTIVE and verify_jwt=true, and its deployed source matches main.
+
+**Still not production-verified:** the Cloudflare preview bot is showing a stale earlier build and has not provided a current preview URL. This environment could not resolve the production workers.dev hostname, so a live browser/smoke test was not completed. Verify the Cloudflare production deployment and run the documented smoke test after the deployment finishes.
+
+**Remaining hosted security gates:** Supabase leaked-password protection is still disabled, and the private schema must be confirmed excluded from PostgREST exposed schemas. Production SMTP, signup/recovery templates, Site URL and redirect allowlist also need a real account test. The migration ledger differences are documented in SUPABASE_SECURITY_REVIEW.md; do not run production db push without reconciling them.
+
+Ricom remains a research/demo/paper-trading beta. Authenticated Deriv execution, broker-side risk enforcement, live-deal reconciliation and payment verification are not implemented. Do not enable real-money trading or checkout.
