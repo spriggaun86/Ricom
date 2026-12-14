@@ -132,7 +132,7 @@ export function consumeDerivOAuthCallback(
   callbackUrl: string,
   storage: OAuthSessionStorage = globalThis.sessionStorage,
   now = Date.now(),
-): { ok: true; code: string; verifier: string } | { ok: false; reason: 'no_pending_attempt' | 'expired' | 'provider_denied' | 'missing_code' | 'state_mismatch' | 'invalid_session' } {
+): { ok: true; code: string; verifier: string; state: string } | { ok: false; reason: 'no_pending_attempt' | 'expired' | 'provider_denied' | 'missing_code' | 'state_mismatch' | 'invalid_session' } {
   const raw = storage.getItem(OAUTH_SESSION_KEY)
   storage.removeItem(OAUTH_SESSION_KEY)
   if (!raw) return { ok: false, reason: 'no_pending_attempt' }
@@ -152,5 +152,5 @@ export function consumeDerivOAuthCallback(
 
   const parsed = parseDerivOAuthCallback(callbackUrl, pending.state)
   if (!parsed.ok) return parsed
-  return { ok: true, code: parsed.code, verifier: pending.verifier }
+  return { ok: true, code: parsed.code, verifier: pending.verifier, state: pending.state }
 }

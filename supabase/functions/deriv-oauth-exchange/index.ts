@@ -181,6 +181,7 @@ Deno.serve(async (req: Request) => {
       tokenExpiresAt: expiresAt,
       accounts,
       accountsAvailable,
+      accountsLastCheckedAt: accountsCheckedAt,
       message: accountsAvailable
         ? "Deriv account connected securely. Trading remains disabled until demo execution and risk controls are verified."
         : "Deriv authorization is stored securely. Account details could not be loaded yet; reconnect later to refresh them.",

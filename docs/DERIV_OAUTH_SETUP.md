@@ -6,7 +6,7 @@ This is the server-side foundation for connecting a signed-in Ricom user to Deri
 
 1. Register Ricom as an OAuth 2.0 application in Deriv.
 2. Set the registered HTTPS redirect URI to the exact Ricom callback route. The same URI must be configured in the frontend and in Supabase.
-3. Select only the OAuth scopes required for the features being enabled. The current authorization builder defaults to `account_manage trade`; do not request payment scope for this connection.
+3. Select only the OAuth scopes required for the features being enabled. Ricom's initial account-linking screen requests `account_manage` only; the `trade` scope is deliberately withheld until a separate, reviewed demo execution workflow is ready. Do not request payment scope for this connection.
 4. Record the Deriv client ID. Do not put a client secret or token in frontend code.
 
 Deriv's current OAuth guide documents the authorization-code + PKCE exchange with `client_id`, `code`, `code_verifier`, and `redirect_uri` in the form body. It does not document a client-secret parameter for this flow. Re-check Deriv's official OAuth guide if its registration flow changes.
@@ -29,16 +29,25 @@ openssl rand -base64 32
 
 Copy the result directly into the Supabase secret field. Never paste it into chat, commit it, add it to a `.env` file tracked by Git, or use the same key for another environment. Keep a secure offline backup: losing this key makes stored Deriv tokens unrecoverable. Rotating it requires decrypting and re-encrypting every stored token before replacing the old key.
 
+## Cloudflare frontend build variables
+
+Add these as Cloudflare build variables for the Ricom frontend (they are public OAuth application configuration, not secrets):
+
+- `VITE_DERIV_OAUTH_CLIENT_ID`: the registered Deriv OAuth client ID.
+- `VITE_DERIV_OAUTH_REDIRECT_URI`: the exact registered HTTPS callback URI. It must match `DERIV_OAUTH_REDIRECT_URI` in Supabase exactly.
+
+Do not add the encryption key or service-role key to Cloudflare frontend variables. The Connect button stays disabled until the public client ID and HTTPS redirect URI are configured.
+
 ## Deployment order
 
 1. Review and apply migration `20261214130000_deriv_oauth_token_vault.sql` only after reconciling the project's existing migration history. Do not run a blind `db push`.
 2. Configure the secrets above.
-3. Deploy both `deriv-oauth-start` and `deriv-oauth-exchange` with JWT verification enabled.
-4. Verify the function is active and that unauthenticated requests receive 401.
+3. Deploy `deriv-oauth-start`, `deriv-oauth-exchange`, and `deriv-oauth-status` with JWT verification enabled.
+4. Verify all three functions are active and that unauthenticated requests with an allowed Ricom Origin receive 401.
 5. Before redirecting to Deriv, the frontend must call `deriv-oauth-start` with the generated CSRF `state` using the signed-in Supabase session. The function stores only its SHA-256 hash, binds it to the authenticated user, and expires it after ten minutes.
 6. Complete frontend callback integration so it consumes the pending PKCE attempt once and immediately POSTs `code`, `codeVerifier`, and `state` to `deriv-oauth-exchange` using the same signed-in Supabase session. The exchange endpoint atomically consumes the matching server-side state before contacting Deriv.
-6. Test with a Deriv demo account. Confirm the token is not returned to the browser, browser roles cannot SELECT the vault table, and only the signed-in user's account metadata is returned.
-7. Revoke/disconnect and token-expiry handling must be implemented before calling the connection lifecycle complete.
+7. Test with a Deriv demo account. Confirm the token is not returned to the browser, browser roles cannot SELECT the vault table, and only the signed-in user's account metadata is returned.
+8. Provider token revocation/disconnect semantics must be implemented before calling the connection lifecycle complete.
 
 ## Security properties and limits
 

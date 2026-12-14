@@ -31,6 +31,7 @@ describe('Deriv OAuth pending session lifecycle', () => {
     if (result.ok) {
       expect(result.code).toBe('one-time-code')
       expect(result.verifier).toMatch(/^[A-Za-z0-9_-]{43,128}$/)
+      expect(result.state).toBe(state)
     }
     expect(storage.has('ricom.deriv.oauth.pending.v1')).toBe(false)
     expect(consumeDerivOAuthCallback(
