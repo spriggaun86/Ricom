@@ -45,3 +45,57 @@ export function evaluateCandleStrategy(prices:number[],rule:CandleRule,direction
  const percent=resolvedSignals?Math.round(favorableSignals/resolvedSignals*100):0,first=candles[0].open,last=candles[candles.length-1].close,changePercent=first?((last-first)/first)*100:0
  return {signal:latestRule.match,percent,candlesChecked:checked,evaluatedSignals,resolvedSignals,favorableSignals,indicatorValue:latestRule.value,summary:`${names[rule]} · ${latestRule.match?'condition active':'condition inactive'}`,candles,latestPrice:last,changePercent,sampleQuality:candles.length>=minimum+50?'strong':candles.length>=minimum+10?'usable':'limited'}
 }
+
+
+export type MarketTick = { epoch:number; quote:number }
+export type TimedCandle = Candle & { startEpoch:number; endEpoch:number }
+export type BacktestTrade = { signalEpoch:number; entryEpoch:number; expiryEpoch:number; entryPrice:number; exitPrice:number; outcome:'win'|'loss'|'tie'; profit:number }
+export type BacktestResult = { trades:BacktestTrade[]; signalsFound:number; wins:number; losses:number; ties:number; winRate:number; netProfit:number; grossProfit:number; stakeTotal:number; returnOnStake:number; maxDrawdown:number; expectancy:number; payoutRate:number; stake:number; expiryCandles:number; assumptions:string[] }
+export type BacktestResultOrError = BacktestResult | {error:string}
+
+/** Build aligned OHLC candles from Unix-second market ticks. Missing intervals remain explicit null gaps. */
+export function buildTimeCandles(ticks:MarketTick[],intervalSeconds:number):(TimedCandle|null)[]{
+ if(!Number.isInteger(intervalSeconds)||intervalSeconds<1)return []
+ const valid=ticks.filter(t=>Number.isFinite(t.epoch)&&t.epoch>0&&Number.isFinite(t.quote)&&t.quote>0).slice().sort((a,b)=>a.epoch-b.epoch)
+ if(!valid.length)return []
+ const buckets=new Map<number,number[]>()
+ for(const tick of valid){const start=Math.floor(tick.epoch/intervalSeconds)*intervalSeconds;const values=buckets.get(start)||[];values.push(tick.quote);buckets.set(start,values)}
+ const first=Math.min(...buckets.keys()),last=Math.max(...buckets.keys()),out:(TimedCandle|null)[]=[]
+ for(let start=first;start<=last;start+=intervalSeconds){const values=buckets.get(start);if(!values?.length){out.push(null);continue}out.push({startEpoch:start,endEpoch:start+intervalSeconds,open:values[0],high:Math.max(...values),low:Math.min(...values),close:values[values.length-1]})}
+ return out
+}
+
+/**
+ * Historical binary-direction research. Signals are known at candle close; entry is the next candle open.
+ * payoutRate is NET profit per unit stake on a win, sourced from a broker quote by the caller.
+ * This is a simplified research model, not an execution simulator or a profitability guarantee.
+ */
+export function backtestCandleStrategy(input:(TimedCandle|null)[],rule:CandleRule,direction:'rise'|'fall',expiryCandles:number,stake:number,payoutRate:number):BacktestResultOrError{
+ if(!Number.isInteger(expiryCandles)||expiryCandles<1||expiryCandles>100)return {error:'Expiry must be a whole number of candles between 1 and 100.'}
+ if(!Number.isFinite(stake)||stake<=0||stake>1000000)return {error:'Stake must be positive and no greater than 1,000,000 in the selected account currency.'}
+ if(!Number.isFinite(payoutRate)||payoutRate<=0||payoutRate>10)return {error:'Net payout rate must be greater than 0 and no greater than 10. Use a broker-quoted rate.'}
+ if(!input.length||!input.some(c=>c!==null))return {error:'No valid time-based candles were supplied.'}
+ const trades:BacktestTrade[]=[];let signalsFound=0,equity=0,peak=0,maxDrawdown=0
+ let segment:TimedCandle[]=[]
+ const flush=()=>{
+  if(!segment.length)return
+  for(let i=0;i<segment.length-expiryCandles;i++){
+   const rule=ruleAt(segment,i,ruleName,direction)
+   if(!rule.match)continue
+   signalsFound++
+   const entry=segment[i+1],exit=segment[i+expiryCandles]
+   if(!entry||!exit||!Number.isFinite(entry.open)||!Number.isFinite(exit.close)||entry.open<=0||exit.close<=0)continue
+   const delta=exit.close-entry.open
+   const outcome=delta===0?'tie':(direction==='rise'?delta>0:delta<0)?'win':'loss'
+   const profit=outcome==='win'?stake*payoutRate:outcome==='loss'?-stake:0
+   trades.push({signalEpoch:segment[i].endEpoch,entryEpoch:entry.startEpoch,expiryEpoch:exit.endEpoch,entryPrice:entry.open,exitPrice:exit.close,outcome,profit})
+   equity+=profit;peak=Math.max(peak,equity);maxDrawdown=Math.max(maxDrawdown,peak-equity)
+  }
+ }
+ const ruleName=rule
+ for(const candle of input){if(candle)segment.push(candle);else{flush();segment=[]}}
+ flush()
+ const wins=trades.filter(t=>t.outcome==='win').length,losses=trades.filter(t=>t.outcome==='loss').length,ties=trades.filter(t=>t.outcome==='tie').length
+ const stakeTotal=trades.length*stake,netProfit=trades.reduce((sum,t)=>sum+t.profit,0),grossProfit=trades.filter(t=>t.profit>0).reduce((sum,t)=>sum+t.profit,0)
+ return {trades,signalsFound,wins,losses,ties,winRate:trades.length?(wins/trades.length)*100:0,netProfit,grossProfit,stakeTotal,returnOnStake:stakeTotal?(netProfit/stakeTotal)*100:0,maxDrawdown,expectancy:trades.length?netProfit/trades.length:0,payoutRate,stake,expiryCandles,assumptions:['Signals are evaluated only after candle close.','Entry is assumed at the next candle open; exit is the close after the configured expiry candles.','Win profit uses the supplied NET payout rate; loss is the full stake; ties refund stake.','No spread, slippage, latency, rejected orders, fees or quote changes are modelled.','Results are historical research, not a forecast or broker execution record.']}
+}
