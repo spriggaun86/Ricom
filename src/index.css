@@ -290,3 +290,5 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .fatal-card h1{margin:0;font-size:22px}
 .fatal-card p{margin:0;color:#b5a18e;line-height:1.5}
 .fatal-card .button{justify-self:center}
+
+.payment-status{margin-left:auto;align-self:center;font:8px 'DM Mono';letter-spacing:.5px;color:#d8a879;border:1px solid #5a3c28;background:#30251b;border-radius:5px;padding:5px 7px;white-space:nowrap}.payment-method{min-width:0}.payment-method small{line-height:1.5}
