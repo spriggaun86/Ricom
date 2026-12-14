@@ -10,6 +10,7 @@ Scope: the research / demo / paper-trading beta. Real-money execution and paymen
 | Cloudflare build env | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser Supabase client. Publishable key only. |
 | Supabase function secrets | `GROQ_API_KEY` | Spriggo AI provider. |
 | Supabase function secrets | `ALLOWED_ORIGINS` | Comma-separated extra **https** origins allowed to call `spriggo-chat` (for example a custom domain). The `workers.dev` origin and localhost are built in. |
+| Supabase function secrets (future billing) | `FLW_SECRET_KEY`, `FLW_WEBHOOK_HASH` | Flutterwave checkout creation and webhook verification. Do not set until the merchant account is approved and the billing functions are reviewed. |
 | GitHub repository variable | `SITE_URL` | Enables the hourly smoke/uptime check. |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected into Edge Functions by Supabase.
@@ -61,6 +62,7 @@ These are dashboard settings; tick them off before public onboarding.
 - [ ] **Production email delivery** — configure a custom SMTP provider and the confirmation/OTP and recovery templates; the default Supabase mailer is rate-limited and not for production.
 - [ ] **Auth rate limits** — review sign-in, OTP and sign-up limits under Authentication → Rate Limits.
 - [ ] Set `GROQ_API_KEY` (and `ALLOWED_ORIGINS` if using a custom domain) as function secrets; deploy `spriggo-chat`.
+- [ ] Before enabling subscriptions: complete Flutterwave merchant onboarding, add and staging-test a currency-aware billing migration, implement hosted checkout + signed webhook verification, test duplicate/out-of-order webhooks and refunds, and only then add `FLW_SECRET_KEY` / `FLW_WEBHOOK_HASH` as Supabase function secrets.
 - [ ] Set the `SITE_URL` GitHub repository variable to enable hourly uptime checks.
 - [ ] Confirm both owner accounts can sign in and see the Admin Console, and a non-admin account cannot.
 - [ ] Take a database backup and rehearse a restore into a scratch project.
