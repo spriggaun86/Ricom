@@ -162,12 +162,12 @@ export function backtestCandleStrategyWithValidation(
  const trainingInput=input.slice(0,splitIndex+1)
  const training=backtestCandleStrategy(trainingInput,rule,direction,expiryCandles,stake,payoutRate)
  if('error'in training)return training
- const outOfSample=backtestCandleStrategy(input,rule,direction,expiryCandles,stake,payoutRate,splitCandle.startEpoch)
+ const outOfSample=backtestCandleStrategy(input,rule,direction,expiryCandles,stake,payoutRate,splitCandle.endEpoch)
  if('error'in outOfSample)return outOfSample
  const outOfSampleCandles=validCount-trainingTarget
  const warnings:string[]=[]
  if(outOfSample.trades.length<30)warnings.push('Fewer than 30 completed out-of-sample trades: treat the result as limited evidence.')
  if(training.trades.length<30)warnings.push('Fewer than 30 completed training trades: the in-sample estimate is unstable.')
  if(!outOfSample.trades.length)warnings.push('No completed signals were found in the held-out period.')
- return {training,outOfSample,splitEpoch:splitCandle.startEpoch,trainingCandles:trainingTarget,outOfSampleCandles,warnings}
+ return {training,outOfSample,splitEpoch:splitCandle.endEpoch,trainingCandles:trainingTarget,outOfSampleCandles,warnings}
 }
