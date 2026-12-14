@@ -70,16 +70,18 @@ export function buildTimeCandles(ticks:MarketTick[],intervalSeconds:number):(Tim
  * payoutRate is NET profit per unit stake on a win, sourced from a broker quote by the caller.
  * This is a simplified research model, not an execution simulator or a profitability guarantee.
  */
-export function backtestCandleStrategy(input:(TimedCandle|null)[],rule:CandleRule,direction:'rise'|'fall',expiryCandles:number,stake:number,payoutRate:number):BacktestResultOrError{
+export function backtestCandleStrategy(input:(TimedCandle|null)[],rule:CandleRule,direction:'rise'|'fall',expiryCandles:number,stake:number,payoutRate:number,signalStartEpoch=0):BacktestResultOrError{
  if(!Number.isInteger(expiryCandles)||expiryCandles<1||expiryCandles>100)return {error:'Expiry must be a whole number of candles between 1 and 100.'}
  if(!Number.isFinite(stake)||stake<=0||stake>1000000)return {error:'Stake must be positive and no greater than 1,000,000 in the selected account currency.'}
  if(!Number.isFinite(payoutRate)||payoutRate<=0||payoutRate>10)return {error:'Net payout rate must be greater than 0 and no greater than 10. Use a broker-quoted rate.'}
+ if(!Number.isFinite(signalStartEpoch)||signalStartEpoch<0)return {error:'The backtest start timestamp must be a valid non-negative epoch.'}
  if(!input.length||!input.some(c=>c!==null))return {error:'No valid time-based candles were supplied.'}
  const trades:BacktestTrade[]=[];let signalsFound=0,equity=0,peak=0,maxDrawdown=0
  let segment:TimedCandle[]=[]
  const flush=()=>{
   if(!segment.length)return
   for(let i=0;i<segment.length-expiryCandles;i++){
+   if(segment[i].startEpoch<signalStartEpoch)continue
    const rule=ruleAt(segment,i,ruleName,direction)
    if(!rule.match)continue
    signalsFound++
@@ -98,4 +100,51 @@ export function backtestCandleStrategy(input:(TimedCandle|null)[],rule:CandleRul
  const wins=trades.filter(t=>t.outcome==='win').length,losses=trades.filter(t=>t.outcome==='loss').length,ties=trades.filter(t=>t.outcome==='tie').length
  const stakeTotal=trades.length*stake,netProfit=trades.reduce((sum,t)=>sum+t.profit,0),grossProfit=trades.filter(t=>t.profit>0).reduce((sum,t)=>sum+t.profit,0)
  return {trades,signalsFound,wins,losses,ties,winRate:trades.length?(wins/trades.length)*100:0,netProfit,grossProfit,stakeTotal,returnOnStake:stakeTotal?(netProfit/stakeTotal)*100:0,maxDrawdown,expectancy:trades.length?netProfit/trades.length:0,payoutRate,stake,expiryCandles,assumptions:['Signals are evaluated only after candle close.','Entry is assumed at the next candle open; exit is the close after the configured expiry candles.','Win profit uses the supplied NET payout rate; loss is the full stake; ties refund stake.','No spread, slippage, latency, rejected orders, fees or quote changes are modelled.','Results are historical research, not a forecast or broker execution record.']}
+}
+
+
+export type BacktestValidationResult = {
+ training: BacktestResult
+ outOfSample: BacktestResult
+ splitEpoch: number
+ trainingCandles: number
+ outOfSampleCandles: number
+ warnings: string[]
+}
+export type BacktestValidationResultOrError = BacktestValidationResult | { error: string }
+
+/**
+ * Chronological 70/30 validation. The test period keeps earlier candles available only as
+ * indicator warm-up; signals are counted only from the held-out period onward.
+ */
+export function backtestCandleStrategyWithValidation(
+ input:(TimedCandle|null)[],
+ rule:CandleRule,
+ direction:'rise'|'fall',
+ expiryCandles:number,
+ stake:number,
+ payoutRate:number,
+ trainingRatio=.7,
+):BacktestValidationResultOrError{
+ if(!Number.isFinite(trainingRatio)||trainingRatio<.6||trainingRatio>.8)return {error:'Training split must be between 60% and 80%.'}
+ const validCount=input.filter((c):c is TimedCandle=>c!==null).length
+ if(validCount<100)return {error:`Out-of-sample validation needs at least 100 valid candles. Current sample: ${validCount}.`}
+ const trainingTarget=Math.floor(validCount*trainingRatio)
+ let seen=0,splitIndex=-1
+ for(let i=0;i<input.length;i++){
+  if(input[i]!==null){seen++;if(seen===trainingTarget){splitIndex=i;break}}
+ }
+ if(splitIndex<0||!input[splitIndex])return {error:'Could not establish a chronological training/test boundary.'}
+ const splitCandle=input[splitIndex] as TimedCandle
+ const trainingInput=input.slice(0,splitIndex+1)
+ const training=backtestCandleStrategy(trainingInput,rule,direction,expiryCandles,stake,payoutRate)
+ if('error'in training)return training
+ const outOfSample=backtestCandleStrategy(input,rule,direction,expiryCandles,stake,payoutRate,splitCandle.startEpoch)
+ if('error'in outOfSample)return outOfSample
+ const outOfSampleCandles=validCount-trainingTarget
+ const warnings:string[]=[]
+ if(outOfSample.trades.length<30)warnings.push('Fewer than 30 completed out-of-sample trades: treat the result as limited evidence.')
+ if(training.trades.length<30)warnings.push('Fewer than 30 completed training trades: the in-sample estimate is unstable.')
+ if(!outOfSample.trades.length)warnings.push('No completed signals were found in the held-out period.')
+ return {training,outOfSample,splitEpoch:splitCandle.startEpoch,trainingCandles:trainingTarget,outOfSampleCandles,warnings}
 }
