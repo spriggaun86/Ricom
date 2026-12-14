@@ -1,7 +1,7 @@
 # Ricom production-readiness audit
 
-**Audit date:** 11 December 2026  
-**Target release:** Monday, 14 December 2026  
+**Audit date:** 14 December 2026  
+**Target release:** Controlled demo beta; date subject to release gates  
 **Broker priority:** Deriv only. Pocket Broker is out of scope.  
 **Overall verdict:** **Not approved for real-money trading.** A controlled research/demo beta is achievable sooner, but a live autonomous trading bot is not.
 
@@ -24,7 +24,7 @@ The admin console has now been expanded with database-backed user and platform m
 | Online users | Newly implemented | Signed-in users heartbeat every 30 seconds; admin count treats a user as online for 90 seconds after last heartbeat. |
 | Admin metrics | Newly implemented | Admin-only RPC returns registered users, online users, active subscriptions, strategy tests, active simulations and admin-account count. |
 | Deriv market data | Read-only | Public WebSocket feed for active symbols, historical ticks, live ticks and available contract types. |
-| Deriv OAuth | Code foundation merged, not deployed | PKCE callback, server-side one-time state, encrypted token vault and status UI are in main. Production migration, secrets, registered Deriv client and Edge Function deployment are still pending. Initial OAuth requests `account_manage` only; account listing and authenticated WebSocket access remain disabled. |
+| Deriv OAuth | Code foundation merged, not deployed | PRs #26–#28 and #31 are merged. PKCE callback, server-side one-time state, encrypted token vault and Settings status UI are in main. Live Supabase inspection on 14 Dec shows only `spriggo-chat` is deployed; the three Deriv functions are absent, and the token-vault migration is not in the remote ledger. Initial OAuth requests `account_manage` only; account listing and authenticated WebSocket access remain disabled. |
 | Strategy rules | Implemented, research-grade | EMA, SMA, RSI, MACD, Bollinger, Stochastic, breakout, ATR breakout, inside bar, engulfing, candle streak and Donchian. |
 | Strategy history | Implemented | Supabase-backed historical rule-test records and CSV export. |
 | Paper trading | Implemented, local only | $10,000 virtual wallet, long/short simulation, stop/target checks and local browser persistence. |
@@ -299,3 +299,18 @@ No production migration repair, `db push`, or direct ledger edit was performed. 
 ### Current release boundary
 
 Ricom remains a research/demo/paper-trading beta. OAuth code is present but hosted account authorization is not operational. Authenticated WebSocket access, account listing, order placement, open-contract monitoring, close/sell, deal reconciliation, server-authoritative broker risk checks and payments remain unavailable. Real-money trading and checkout must stay disabled.
+
+## Live deployment verification — 14 December 2026
+
+A read-only check of the connected Supabase project confirmed:
+
+- The remote migration ledger still contains 11 entries and does not contain `20261214130000_deriv_oauth_token_vault`.
+- Only `spriggo-chat` is currently deployed as an Edge Function. `deriv-oauth-start`, `deriv-oauth-exchange`, and `deriv-oauth-status` are not deployed.
+- The current live schema has no `deriv_oauth_vault`, `deriv_oauth_pending`, or `deriv_oauth_exchange_limits` tables.
+- The billing schema is still KES-only: `payment_transactions.amount_kes` is required and `currency` is constrained to `KES`. The UI's USD prices are not yet backed by a currency-neutral payment ledger.
+- Supabase security checks currently report leaked-password protection disabled and three authenticated-executable SECURITY DEFINER functions: `ricom_admin_overview()`, `ricom_presence_heartbeat()`, and `ricom_presence_offline()`. These functions were previously reviewed and contain caller identity/admin checks; do not revoke them mechanically. Enable leaked-password protection if password authentication is enabled.
+- The remote ledger still has three repository migrations missing from history and an unresolved duplicate admin-presence version, as detailed in `MIGRATION_HISTORY_RECONCILIATION.md`.
+
+No schema mutation, migration repair, secret change, Edge Function deployment, or provider authorization was performed during this verification.
+
+**Current release gate:** reconcile migration history using a backed-up, reviewed process; test and apply the Deriv vault migration; configure secrets and deploy the three functions; then run a hosted Deriv OAuth smoke test. Separately, implement the forward-only currency-neutral billing migration before enabling checkout. Keep authenticated trading and all real-money execution disabled.
