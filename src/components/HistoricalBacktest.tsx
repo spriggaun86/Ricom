@@ -21,6 +21,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
   const [payout, setPayout] = useState(0.8)
   const [payoutSource, setPayoutSource] = useState<'live' | 'manual'>('live')
   const [currency, setCurrency] = useState('USD')
+  const [resultCurrency, setResultCurrency] = useState('USD')
   const [liveQuote, setLiveQuote] = useState<{ askPrice: number; payout: number; netPayoutRate: number; expiryEpoch: number | null } | null>(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('Load actual historical Deriv candles to run a payout-aware research test.')
@@ -55,10 +56,10 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     socketRef.current = socket
     let settled = false
     let historyCandles: (TimedCandle | null)[] | null = null
-    const completeBacktest = (candles: (TimedCandle | null)[], netPayoutRate: number, payoutDescription: string) => {
-      const test = backtestCandleStrategyWithValidation(candles, rule, direction, Math.max(1, Math.min(100, expiryCandles)), stake, netPayoutRate)
+    const completeBacktest = (candles: (TimedCandle | null)[], netPayoutRate: number, payoutDescription: string, actualStake = stake) => {
+      const test = backtestCandleStrategyWithValidation(candles, rule, direction, Math.max(1, Math.min(100, expiryCandles)), actualStake, netPayoutRate)
       if ('error' in test) { finish(test.error); return }
-      if (mountedRef.current) setResult(test)
+      if (mountedRef.current) { setResult(test); setResultCurrency(currency) }
       finish(`Completed validation: ${test.training.trades.length} training trades and ${test.outOfSample.trades.length} held-out trades from ${candles.filter(Boolean).length} valid candles using ${payoutDescription}.`)
     }
     const finish = (nextMessage: string) => {
@@ -95,10 +96,10 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
         return
       }
       if (root.msg_type === 'proposal' && historyCandles) {
-        const quote = parseDerivProposal(payload)
+        const quote = parseDerivProposal(payload, currency)
         if ('error' in quote) { finish(quote.error); return }
         if (mountedRef.current) setLiveQuote(quote)
-        completeBacktest(historyCandles, quote.netPayoutRate, `current Deriv quote: ${formatMoney(quote.askPrice, currency)} stake / ${formatMoney(quote.payout, currency)} total payout`)
+        completeBacktest(historyCandles, quote.netPayoutRate, `current Deriv quote: ${formatMoney(quote.askPrice, currency)} stake / ${formatMoney(quote.payout, currency)} total payout`, quote.askPrice)
         return
       }
       if (root.error || root.errors) {
@@ -113,7 +114,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
   const exportCsv = () => {
     if (!result) return
     const rows = [
-      ['period','signal_epoch','entry_epoch','expiry_epoch','entry_price','exit_price','outcome',`net_profit_${currency.toLowerCase()}`],
+      ['period','signal_epoch','entry_epoch','expiry_epoch','entry_price','exit_price','outcome',`net_profit_${resultCurrency.toLowerCase()}`],
       ...result.training.trades.map(trade => ['training', trade.signalEpoch, trade.entryEpoch, trade.expiryEpoch, trade.entryPrice, trade.exitPrice, trade.outcome, trade.profit]),
       ...result.outOfSample.trades.map(trade => ['out_of_sample', trade.signalEpoch, trade.entryEpoch, trade.expiryEpoch, trade.entryPrice, trade.exitPrice, trade.outcome, trade.profit]),
     ]
@@ -147,20 +148,20 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     <div className="builder-actions"><button className="button button-primary" onClick={run} disabled={loading}><RefreshCw size={15}/>{loading ? 'Loading history…' : 'Fetch history & backtest'}</button><button className="button button-secondary" onClick={exportCsv} disabled={!result}><Download size={15}/> Export trades</button></div>
     {result && <>
       <div className="report-indicator"><span>Chronological validation split</span><strong>{result.trainingCandles} training candles · {result.outOfSampleCandles} held-out candles · split {new Date(result.splitEpoch * 1000).toLocaleString()}</strong></div>
-      {liveQuote && payoutSource === 'live' && <div className="report-indicator"><span>Current Deriv quote snapshot · {currency}</span><strong>Stake {formatMoney(liveQuote.askPrice, currency)} · Total payout {formatMoney(liveQuote.payout, currency)} · Net return {((liveQuote.netPayoutRate) * 100).toFixed(1)}%</strong></div>}
+      {liveQuote && payoutSource === 'live' && <div className="report-indicator"><span>Current Deriv quote snapshot · {liveQuote.currency}</span><strong>Stake {formatMoney(liveQuote.askPrice, liveQuote.currency)} · Total payout {formatMoney(liveQuote.payout, liveQuote.currency)} · Net return {((liveQuote.netPayoutRate) * 100).toFixed(1)}%</strong></div>}
       <div className="panel-kicker">IN-SAMPLE · TRAINING PERIOD</div>
       <div className="report-metrics historical-metrics">
         <div><small>WIN RATE</small><strong>{result.training.winRate.toFixed(1)}%</strong><span>{result.training.wins} wins · {result.training.losses} losses · {result.training.ties} ties</span></div>
-        <div><small>NET RESEARCH P/L</small><strong className={result.training.netProfit >= 0 ? 'positive-text' : 'negative-text'}>{formatMoney(result.training.netProfit, currency)}</strong><span>{formatMoney(result.training.stakeTotal, currency)} total stake</span></div>
-        <div><small>MAX DRAWDOWN</small><strong>{formatMoney(result.training.maxDrawdown, currency)}</strong><span>Peak-to-trough research equity</span></div>
-        <div><small>EXPECTANCY / TRADE</small><strong>{formatMoney(result.training.expectancy, currency)}</strong><span>{result.training.trades.length} completed trades</span></div>
+        <div><small>NET RESEARCH P/L</small><strong className={result.training.netProfit >= 0 ? 'positive-text' : 'negative-text'}>{formatMoney(result.training.netProfit, resultCurrency)}</strong><span>{formatMoney(result.training.stakeTotal, resultCurrency)} total stake</span></div>
+        <div><small>MAX DRAWDOWN</small><strong>{formatMoney(result.training.maxDrawdown, resultCurrency)}</strong><span>Peak-to-trough research equity</span></div>
+        <div><small>EXPECTANCY / TRADE</small><strong>{formatMoney(result.training.expectancy, resultCurrency)}</strong><span>{result.training.trades.length} completed trades</span></div>
       </div>
       <div className="panel-kicker">OUT-OF-SAMPLE · HELD-OUT PERIOD</div>
       <div className="report-metrics historical-metrics">
         <div><small>WIN RATE</small><strong>{result.outOfSample.winRate.toFixed(1)}%</strong><span>{result.outOfSample.wins} wins · {result.outOfSample.losses} losses · {result.outOfSample.ties} ties</span></div>
-        <div><small>NET RESEARCH P/L</small><strong className={result.outOfSample.netProfit >= 0 ? 'positive-text' : 'negative-text'}>{formatMoney(result.outOfSample.netProfit, currency)}</strong><span>{formatMoney(result.outOfSample.stakeTotal, currency)} total stake</span></div>
-        <div><small>MAX DRAWDOWN</small><strong>{formatMoney(result.outOfSample.maxDrawdown, currency)}</strong><span>Peak-to-trough research equity</span></div>
-        <div><small>EXPECTANCY / TRADE</small><strong>{formatMoney(result.outOfSample.expectancy, currency)}</strong><span>{result.outOfSample.trades.length} completed trades</span></div>
+        <div><small>NET RESEARCH P/L</small><strong className={result.outOfSample.netProfit >= 0 ? 'positive-text' : 'negative-text'}>{formatMoney(result.outOfSample.netProfit, resultCurrency)}</strong><span>{formatMoney(result.outOfSample.stakeTotal, resultCurrency)} total stake</span></div>
+        <div><small>MAX DRAWDOWN</small><strong>{formatMoney(result.outOfSample.maxDrawdown, resultCurrency)}</strong><span>Peak-to-trough research equity</span></div>
+        <div><small>EXPECTANCY / TRADE</small><strong>{formatMoney(result.outOfSample.expectancy, resultCurrency)}</strong><span>{result.outOfSample.trades.length} completed trades</span></div>
       </div>
       {result.warnings.map((warning, index) => <p className="market-error" key={index}>{warning}</p>)}
     </>}
