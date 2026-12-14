@@ -284,3 +284,11 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .admin-protection-row>span{font-size:10px;font-weight:800;align-self:center}
 .admin-protection-reason{grid-column:1/-1}
 @media(max-width:640px){.safe-status-line{align-items:flex-start;flex-direction:column;gap:5px}.safe-status-line strong{text-align:left}.safe-actions>.button{flex:1 1 100%;justify-content:center}.admin-protection-row{grid-template-columns:minmax(0,1fr);gap:6px}.admin-protection-row>span{justify-self:start}}
+
+.fatal-error{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg,#100d0b);color:var(--text,#f2e9df)}
+.fatal-error-card{width:min(520px,100%);padding:32px;border:1px solid var(--line,#382a20);border-radius:14px;background:var(--panel,#1a1511);box-shadow:0 24px 80px #0008}
+.fatal-error-mark{display:grid;place-items:center;width:42px;height:42px;margin-bottom:22px;border-radius:12px;background:#e99a57;color:#21140d;font-weight:900;font-size:20px}
+.fatal-error-card h1{margin:0 0 10px;font-size:26px}
+.fatal-error-card>p:not(.eyebrow){color:var(--muted,#a18e7e);font-size:13px;line-height:1.7;margin:0 0 22px}
+.auth-modal:focus{outline:2px solid #e99a57;outline-offset:3px}
+.auth-modal button:focus-visible,.auth-modal input:focus-visible{outline:2px solid #efaa69;outline-offset:2px}
