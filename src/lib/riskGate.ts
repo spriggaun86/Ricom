@@ -33,6 +33,14 @@ export type RiskGateResult = {
  */
 export function evaluateOrderRisk(input: RiskGateInput): RiskGateResult {
   const reasons: string[] = []
+  const booleanFields: (keyof RiskGateInput)[] = [
+    'accountVerified', 'demoExecutionEnabled', 'emergencyStop',
+    'tradingEnabled', 'marketConnected',
+  ]
+  for (const field of booleanFields) {
+    if (typeof input[field] !== 'boolean') reasons.push(`invalid_${field}`)
+  }
+
   const numericFields: (keyof RiskGateInput)[] = [
     'equity', 'stake', 'maxStake', 'maxStakePercent',
     'openContractCount', 'maxOpenContracts', 'dailyLoss',
@@ -43,6 +51,13 @@ export function evaluateOrderRisk(input: RiskGateInput): RiskGateResult {
   for (const field of numericFields) {
     const value = input[field]
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      reasons.push(`invalid_${field}`)
+    }
+  }
+
+  for (const field of ['openContractCount', 'maxOpenContracts', 'consecutiveLosses', 'maxConsecutiveLosses'] as const) {
+    const value = input[field]
+    if (typeof value === 'number' && Number.isFinite(value) && !Number.isInteger(value)) {
       reasons.push(`invalid_${field}`)
     }
   }
