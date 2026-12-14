@@ -42,6 +42,7 @@ describe('candle strategy engine',()=>{
   if(!('error'in result)){
    expect(result.trainingCandles).toBe(105)
    expect(result.outOfSampleCandles).toBe(45)
+   expect(result.splitEpoch).toBe(candles[104].endEpoch)
    expect(result.training.trades.length).toBeGreaterThan(0)
    expect(result.outOfSample.trades.length).toBeGreaterThan(0)
    expect(result.outOfSample.trades.every(trade=>trade.signalEpoch>result.splitEpoch)).toBe(true)
