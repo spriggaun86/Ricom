@@ -4,7 +4,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
 export async function encryptDerivToken(token: string, userId: string, rawKey: Uint8Array) {
-  const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
+  const keyBuffer = new ArrayBuffer(rawKey.byteLength);
+  new Uint8Array(keyBuffer).set(rawKey);
+  const key = await crypto.subtle.importKey("raw", keyBuffer, "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const additionalData = new TextEncoder().encode("ricom:deriv-token:v1:" + userId);
   const encrypted = await crypto.subtle.encrypt(
