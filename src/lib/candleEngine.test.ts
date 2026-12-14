@@ -67,6 +67,7 @@ describe('candle strategy engine',()=>{
   expect(evidence.decisiveWinRate).toBeNull()
   expect(evidence.edgePercentagePoints).toBeNull()
   expect(evidence.wilson95).toBeNull()
+  expect(calculateWinRateEvidence(10, 5, Number.NaN).breakEvenWinRate).toBeNull()
  })
 
 })
