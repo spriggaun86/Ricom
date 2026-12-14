@@ -33,7 +33,7 @@ export function buildDerivHistoryRequest(
 }
 
 /** Validate and align Deriv OHLC history. Missing intervals remain explicit null gaps. */
-export function parseDerivCandles(payload: unknown, granularity: number): (TimedCandle | null)[] | { error: string } {
+export function parseDerivCandles(payload: unknown, granularity: number, nowEpoch = Math.floor(Date.now() / 1000)): (TimedCandle | null)[] | { error: string } {
   if (!DERIV_CANDLE_GRANULARITIES.includes(granularity as DerivCandleGranularity)) return { error: 'Unsupported candle interval in history response.' }
   if (!payload || typeof payload !== 'object') return { error: 'Deriv returned an invalid history response.' }
   const root = payload as Record<string, unknown>
@@ -51,10 +51,12 @@ export function parseDerivCandles(payload: unknown, granularity: number): (Timed
     if (!Number.isInteger(epoch) || epoch <= 0 || ![open, high, low, close].every(Number.isFinite)) continue
     if ([open, high, low, close].some(value => value <= 0) || high < Math.max(open, close, low) || low > Math.min(open, close, high)) continue
     const startEpoch = Math.floor(epoch / granularity) * granularity
+    // Exclude the still-forming candle at the right edge to prevent partial-bar look-ahead.
+    if (startEpoch + granularity > nowEpoch) continue
     valid.set(startEpoch, { startEpoch, endEpoch: startEpoch + granularity, open, high, low, close })
   }
   const sorted = [...valid.values()].sort((a, b) => a.startEpoch - b.startEpoch)
-  if (!sorted.length) return { error: 'Deriv history contained no valid OHLC candles.' }
+  if (!sorted.length) return { error: 'Deriv history contained no completed, valid OHLC candles yet.' }
   const first = sorted[0].startEpoch, last = sorted[sorted.length - 1].startEpoch
   if ((last - first) / granularity > 2000) return { error: 'The returned history range is too large to process safely.' }
   const byEpoch = new Map(sorted.map(candle => [candle.startEpoch, candle]))
