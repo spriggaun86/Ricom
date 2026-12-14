@@ -17,7 +17,7 @@ Never put the service-role key or any provider secret in browser code.
 
 ## Deploying
 
-1. Merge to `main` only when the **Ricom build** workflow is green (`npm ci`, audit, tests, type-check, build).
+1. Merge to `main` only when the **Ricom build** workflow is green (dependency install, audit, Vitest and production TypeScript/Vite build). The workflow currently falls back to `npm install` because the repository still lacks a committed lockfile.
 2. Cloudflare builds `npm run build` and serves `dist`. `public/_headers` ships the security headers.
 3. Apply any new database migrations (below) **before** the frontend that depends on them.
 4. Run the smoke test: `node scripts/smoke.mjs https://<production-url>` or run the **Ricom smoke test** workflow.
@@ -33,6 +33,10 @@ Never put the service-role key or any provider secret in browser code.
   from the previous commit).
 
 ## Database migrations
+
+The migration ledger and repository file list are not yet identical. The rule-test migration filename is aligned to the production ledger version 20261207154046. The ledger also has an extra 20261211123128 admin-presence entry, while three repository migrations (20261207214500, 20261207220000, 20261207230000) are not recorded in the production ledger. Review docs/SUPABASE_SECURITY_REVIEW.md before using db push. The baseline migrations are reconstructed and have not been replay-tested on an empty project.
+
+
 
 - Migrations live in `supabase/migrations`. The three baseline files (`20261207150557`, `20261207150610`, `20261208183609`) were
   **reconstructed from the live production schema** in December 2026 because the originals were applied outside version control.
