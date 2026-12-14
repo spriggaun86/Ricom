@@ -32,6 +32,7 @@ function ruleAt(c:Candle[],i:number,rule:CandleRule,d:'rise'|'fall'):{match:bool
 }
 const names:Record<CandleRule,string>={'ema-cross':'EMA 9/21 trend','sma-cross':'SMA 20/50 trend','rsi-reversal':'RSI 14 reversal',breakout:'20-candle range breakout','candle-streak':'Three-candle momentum','macd-cross':'MACD 12/26/9','bollinger-reversal':'Bollinger band reversal','stochastic-reversal':'Stochastic 14 reversal','atr-breakout':'ATR-buffered breakout','inside-bar':'Inside-bar compression','engulfing':'Bullish/bearish engulfing','donchian-midline':'Donchian channel bias'}
 export function evaluateCandleStrategy(prices:number[],rule:CandleRule,direction:'rise'|'fall',duration=3):CandleEvaluationResult{
+ if(!Number.isFinite(duration))return {error:'Strategy duration must be a finite number of candles.'}
  if(!prices.length||!prices.some(v=>Number.isFinite(v)&&v>0))return {error:'Add valid, positive market prices before running the candle engine.'}
  const built=buildCandles(prices,3)
  // A fully invalid candle is a real data gap. Never stitch indicator history or forward outcomes across it.
