@@ -24,10 +24,12 @@ create index if not exists strategy_rule_tests_strategy_id_idx
 
 alter table public.strategy_rule_tests enable row level security;
 
+drop policy if exists "Users can read their own rule tests" on public.strategy_rule_tests;
 create policy "Users can read their own rule tests"
   on public.strategy_rule_tests for select to authenticated
   using ((select auth.uid()) = user_id);
 
+drop policy if exists "Users can insert their own rule tests" on public.strategy_rule_tests;
 create policy "Users can insert their own rule tests"
   on public.strategy_rule_tests for insert to authenticated
   with check (

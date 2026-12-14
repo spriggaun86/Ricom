@@ -284,3 +284,9 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .admin-protection-row>span{font-size:10px;font-weight:800;align-self:center}
 .admin-protection-reason{grid-column:1/-1}
 @media(max-width:640px){.safe-status-line{align-items:flex-start;flex-direction:column;gap:5px}.safe-status-line strong{text-align:left}.safe-actions>.button{flex:1 1 100%;justify-content:center}.admin-protection-row{grid-template-columns:minmax(0,1fr);gap:6px}.admin-protection-row>span{justify-self:start}}
+
+.fatal-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:#080b12;color:#f3ebe3;font-family:'Manrope',system-ui,sans-serif}
+.fatal-card{max-width:420px;text-align:center;display:grid;gap:14px}
+.fatal-card h1{margin:0;font-size:22px}
+.fatal-card p{margin:0;color:#b5a18e;line-height:1.5}
+.fatal-card .button{justify-self:center}

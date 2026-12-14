@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Wifi, WifiOff } from 'lucide-react'
-type Tick = { epoch: number; quote: number }
+import { STALE_AFTER_MS, isQuoteFresh, parseTick, type Tick } from '../lib/marketFeed'
 type SymbolItem = { symbol: string; display_name: string; market: string; submarket: string; pip: number }
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
-// A quote counts as fresh only if a live subscribed tick arrived within this window.
-// Measured by local receive time so a wrong device clock cannot mark every quote stale.
-const STALE_AFTER_MS = 30000
 
 export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
   const [symbols,setSymbols]=useState<SymbolItem[]>([])
@@ -51,15 +48,15 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
             const prices=data.history.prices||[]
             const times=data.history.times||[]
             const historyTicks=prices.flatMap((quote:number,i:number)=>{
-              const value=Number(quote),epoch=Number(times[i])
-              return Number.isFinite(value)&&value>0&&value<=1e12&&Number.isFinite(epoch)&&epoch>0?[{quote:value,epoch}]:[]
+              const tick=parseTick(quote,times[i])
+              return tick?[tick]:[]
             }).slice(-180)
             setTicks(historyTicks)
           }
           if(data.msg_type==='tick'&&data.tick){
-            const quote=Number(data.tick.quote),epoch=Number(data.tick.epoch)
-            if(Number.isFinite(quote)&&quote>0&&quote<=1e12&&Number.isFinite(epoch)&&epoch>0){
-              setTicks(current=>[...current,{quote,epoch}].slice(-180))
+            const tick=parseTick(data.tick.quote,data.tick.epoch)
+            if(tick){
+              setTicks(current=>[...current,tick].slice(-180))
               lastLiveAt.current=Date.now()
               setFresh(true)
               setStatus('live')
@@ -81,8 +78,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
   // Expire the quote when live ticks stop arriving (silent socket stall, market closed, throttled tab).
   useEffect(()=>{
     const timer=window.setInterval(()=>{
-      const last=lastLiveAt.current
-      if(last!==null&&Date.now()-last>STALE_AFTER_MS){lastLiveAt.current=null;setFresh(false)}
+      if(lastLiveAt.current!==null&&!isQuoteFresh(lastLiveAt.current,Date.now())){lastLiveAt.current=null;setFresh(false)}
     },2000)
     return ()=>window.clearInterval(timer)
   },[])

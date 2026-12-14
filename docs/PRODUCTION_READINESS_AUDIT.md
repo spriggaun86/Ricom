@@ -191,17 +191,31 @@ A Monday release can be scoped as a **research and demo/paper-trading beta**, no
 
 ## Release acceptance checklist
 
-- [ ] Confirm both owner accounts can sign in and see the Admin Console.
-- [ ] Confirm non-admin accounts cannot call the admin overview RPC.
-- [ ] Confirm online count rises on sign-in and expires after heartbeat stops.
-- [ ] Confirm Deriv feed reconnects and rejects invalid/stale ticks.
-- [ ] Run all twelve strategy-rule regression tests.
-- [ ] Test paper wallet restore, malformed storage, concurrent close and stop/target behaviour.
-- [ ] Verify Spriggo Edge Function secrets, JWT enforcement, CORS and rate limits.
-- [ ] Configure Supabase OTP email delivery and enable leaked-password protection.
-- [ ] Confirm the latest CI run is green.
-- [ ] Deploy to Cloudflare and run a production smoke test.
-- [ ] Keep real-money execution and payments disabled until their separate release gates pass.
+Status as of 14 December 2026. "Verified" means checked directly; "by inspection" means read from the code or the live
+schema but not exercised end to end. Items marked open need a person with dashboard access (see [RUNBOOK.md](RUNBOOK.md)).
+
+- [ ] Confirm both owner accounts can sign in and see the Admin Console. *(open: needs the owners)*
+- [x] Non-admin accounts cannot call the admin overview RPC. *(by inspection: the function raises 42501 unless the caller has an admin role row; `anon` has no execute privilege)*
+- [ ] Confirm online count rises on sign-in and expires after heartbeat stops. *(open: needs a live session)*
+- [x] Deriv feed reconnects and rejects invalid/stale ticks. *(invalid ticks are rejected and quotes expire after 30 s without a live tick; unit-tested. Reconnect itself was not exercised against Deriv.)*
+- [x] Run all twelve strategy-rule regression tests. *(covered by the CI test job)*
+- [x] Paper wallet restore, malformed storage, concurrent close and stop/target behaviour. *(restore, malformed storage and idempotent close are unit-tested; cross-tab sync and the stale-quote guard were added but not browser-tested)*
+- [ ] Verify Spriggo Edge Function secrets, JWT enforcement, CORS and rate limits. *(JWT, CORS and rate limiting verified by code review; `ALLOWED_ORIGINS` is now configurable; secrets must be confirmed in Supabase)*
+- [ ] Configure Supabase OTP email delivery and enable leaked-password protection. *(open: dashboard settings)*
+- [x] Latest CI run is green. *(re-check after each merge)*
+- [ ] Deploy to Cloudflare and run a production smoke test. *(`scripts/smoke.mjs` and the smoke workflow are ready; run after deploy)*
+- [x] Keep real-money execution and payments disabled until their separate release gates pass.
+
+### Hardening completed in the 14 December pass
+
+- CSV export writes a real UTF-8 byte-order mark; safe-disconnect now fails closed when its status read fails.
+- Guest tests and strategies persist for the browser session; paper wallet syncs across tabs and re-checks storage before opening a position.
+- Live quotes expire when ticks stop; paper orders and live-mode tests refuse stale or disconnected data.
+- Password reset, resend-code and recovery flows; accessible sign-in dialog.
+- Error boundary, Cloudflare security headers (CSP, frame, referrer, HSTS), noscript fallback.
+- Client-side 5,000-observation cap that matches the database constraint.
+- Baseline migrations reconstructed from the live schema so staging can be built from the repository; migrations made re-runnable.
+- Post-deploy smoke script, hourly uptime workflow, and an operations runbook.
 
 ## Audit conclusion
 

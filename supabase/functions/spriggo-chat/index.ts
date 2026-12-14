@@ -1,10 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// Set ALLOWED_ORIGINS (comma-separated, exact origins such as https://ricom.example.com) as a function
+// secret to allow additional production domains without redeploying code.
+const extraOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
+  .split(",").map(value => value.trim()).filter(value => value.startsWith("https://"));
 const allowedOrigin = (origin: string) =>
   origin === "https://ricom.mrcarguy254.workers.dev" ||
   origin === "http://localhost:5173" ||
-  origin === "http://localhost:3000";
+  origin === "http://localhost:3000" ||
+  extraOrigins.includes(origin);
 const cors = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

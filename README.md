@@ -10,7 +10,7 @@ Ricom is a strategy-building and analysis workspace. The first release is delibe
 
 ## Current features
 
-- Email/password account access
+- Email/password account access with email-code confirmation and password reset
 - User-owned strategy configurations stored in Supabase
 - Configurable Rise/Fall rule with an observation window and directional threshold
 - Deterministic testing against tick values entered by the user
@@ -22,7 +22,7 @@ Ricom is a strategy-building and analysis workspace. The first release is delibe
 
 The rule tester counts directional moves in each observation window, checks the configured threshold, and measures whether later values in the same supplied sequence moved in the selected direction after the configured duration. These are historical sample observations only. They are not forecasts, broker trades, or evidence of future profitability.
 
-Guest tests stay in the current browser session. Signed-in test history is stored in Supabase and protected by Row Level Security.
+Guest tests and saved strategies are kept in the browser's `sessionStorage`: they survive a refresh of the tab and are discarded when the tab is closed. Signed-in test history is stored in Supabase and protected by Row Level Security.
 
 ## Local development
 
@@ -37,11 +37,17 @@ Guest tests stay in the current browser session. Signed-in test history is store
 
 `npm run build` creates the production bundle.
 
-GitHub Actions runs the dependency audit, strategy tests, and production build on pushes and pull requests.
+`node scripts/smoke.mjs <url>` checks a deployed site (page, bundle and security headers).
+
+GitHub Actions runs the dependency audit, tests, type-check and production build on pushes and pull requests, and a smoke/uptime workflow against the deployed site.
 
 ## Deployment
 
 Use Cloudflare Pages with build command `npm run build` and output directory `dist`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build environment variables.
+
+Security headers (CSP, frame, referrer and transport policies) ship from `public/_headers`. If you add a third-party service or move Supabase to a custom domain, update its `connect-src` allow-list.
+
+See [docs/RUNBOOK.md](docs/RUNBOOK.md) for deployment, rollback, secrets and the manual Supabase settings required before public launch.
 
 Never add a Supabase secret/service-role key to browser code or commit credentials.
 
@@ -53,3 +59,8 @@ Ricom uses a Free + Pro subscription model. Planned pricing is currently display
 The Supabase billing foundation stores subscription status and payment transaction records. Users can read only their own records; browser clients cannot create or modify billing records. Payment verification and subscription activation must be performed by a trusted server-side provider webhook after merchant credentials are configured. Never put provider secrets or Supabase service-role keys in frontend code.
 
 Ricom remains a simulation and strategy-research product. It does not execute broker trades or accept trading deposits.
+
+
+## Security review
+
+See [docs/SUPABASE_SECURITY_REVIEW.md](docs/SUPABASE_SECURITY_REVIEW.md) for the live RLS, grants, privileged RPC, Edge Function and migration-ledger review.
