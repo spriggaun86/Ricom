@@ -3,6 +3,6 @@ import ErrorBoundary from './ErrorBoundary'
 
 describe('ErrorBoundary', () => {
   it('renders the recovery state after a render failure', () => {
-    expect(ErrorBoundary.getDerivedStateFromError(new Error('render failed'))).toEqual({ failed: true })
+    expect(ErrorBoundary.getDerivedStateFromError()).toEqual({ failed: true })
   })
 })
