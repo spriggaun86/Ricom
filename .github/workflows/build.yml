@@ -22,8 +22,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Run strategy engine tests
         run: npm test
-      - name: Type-check Deriv OAuth Edge Function
-        run: deno check --node-modules-dir=auto supabase/functions/deriv-oauth-exchange/index.ts
+      - name: Type-check Deriv OAuth Edge Functions
+        run: deno check --node-modules-dir=auto supabase/functions/deriv-oauth-start/index.ts supabase/functions/deriv-oauth-exchange/index.ts
       - name: Test Deriv token vault encryption and metadata filtering
         run: deno test --node-modules-dir=auto supabase/functions/_shared/derivVault.deno.ts
       - name: Build production app
