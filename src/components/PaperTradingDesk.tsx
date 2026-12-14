@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, RotateCcw, WalletCards, X } from 'lucide-react'
-import { PAPER_START, closePaperPosition, paperPositionPnl, sanitizePaperWallet, type PaperPosition as Position, type PaperSide as Side, type PaperWallet as Wallet } from '../lib/paperWallet'
+import { PAPER_START, closePaperPosition, openPaperPosition, paperPositionPnl, sanitizePaperWallet, type OpenRejection, type PaperPosition as Position, type PaperSide as Side, type PaperWallet as Wallet } from '../lib/paperWallet'
 const KEY='ricom-paper-wallet-v1', START=PAPER_START
 const usd=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n)
 export default function PaperTradingDesk({price,symbol,marketName,entriesBlocked=false}:{price:number|null;symbol:string;marketName:string;entriesBlocked?:boolean}) {
@@ -24,8 +24,37 @@ export default function PaperTradingDesk({price,symbol,marketName,entriesBlocked
  const unrealized=useMemo(()=>wallet.positions.reduce((sum,p)=>{const current=p.symbol===symbol?(mark??p.entry):p.entry;return sum+paperPositionPnl(p,current)},0),[wallet.positions,mark,symbol])
  const invested=wallet.positions.reduce((sum,p)=>sum+p.amount,0), equity=wallet.cash+invested+unrealized, parsed=Number(amount)
  const canOpen=!entriesBlocked&&!!mark&&parsed>0&&parsed<=10&&parsed<=wallet.cash&&wallet.positions.length<1&&wallet.realized+unrealized>-25
- const open=(side:Side)=>{try{const raw=localStorage.getItem(KEY);if(raw){const stored=sanitizePaperWallet(JSON.parse(raw));if(stored.positions.length>=1&&wallet.positions.length<1){setWallet(stored);setMessage('A position was opened in another tab. Review the wallet before placing another order.');return}}}catch{/* fall through to in-memory checks */}if(entriesBlocked){setMessage('Safe-disconnect protection is paused. Resume monitoring before opening another paper position.');return}if(wallet.positions.length>=1){setMessage('Demo risk limit reached: only one open paper position is allowed.');return}if(wallet.realized+unrealized<=-25){setMessage('Demo session loss limit reached ($25). Stop and review before continuing.');return}if(parsed>10){setMessage('Demo risk limit: maximum $10 per paper position.');return}if(!mark){setMessage('Waiting for a fresh Deriv live price (the feed is disconnected or stale).');return}if(!/^[A-Za-z0-9._-]{1,32}$/.test(symbol)){setMessage('Choose a valid market before placing a paper order.');return}if(!Number.isFinite(parsed)||parsed<=0||parsed>wallet.cash){setMessage('Enter an amount above $0 and within available cash.');return}const sl=Math.max(0,Number(stopLossPct)),tp=Math.max(0,Number(takeProfitPct));if(!Number.isFinite(sl)||sl<=0||sl>50||!Number.isFinite(tp)||tp<=0||tp>100){setMessage('Stop loss must be 0.1–50% and take profit 0.1–100%.');return}const p:Position={id:crypto.randomUUID(),side,symbol,marketName,amount:parsed,units:parsed/mark,entry:mark,stopLoss:mark*(side==='long'?1-sl/100:1+sl/100),takeProfit:mark*(side==='long'?1+tp/100:1-tp/100),openedAt:new Date().toISOString()};setWallet(w=>({...w,cash:w.cash-parsed,positions:[p,...w.positions]}));setMessage(`Paper ${side} opened at ${mark.toFixed(4)}. No broker order was sent.`)}
- const close=useCallback((p:Position,exitPrice?:number)=>{const exit=exitPrice??(p.symbol===symbol?(mark??p.entry):p.entry);setWallet(w=>closePaperPosition(w,p.id,exit,new Date().toISOString()));setMessage('Position close requested. Wallet accounting is updated once per position.')},[mark,symbol])
+const openReasons:Record<OpenRejection,string>={
+  position_limit:'Demo risk limit reached: only one open paper position is allowed.',
+  loss_limit:'Demo session loss limit reached ($25). Stop and review before continuing.',
+  stake_limit:'Demo risk limit: maximum $10 per paper position.',
+  invalid_amount:'Enter an amount above $0 and within available cash.',
+  insufficient_cash:'Enter an amount above $0 and within available cash.',
+  invalid_position:'This order could not be validated. Check the market, amount, stop loss and take profit.',
+  duplicate_id:'Duplicate order rejected.',
+ }
+ const open=(side:Side)=>{
+  try{const raw=localStorage.getItem(KEY);if(raw){const stored=sanitizePaperWallet(JSON.parse(raw));if(stored.positions.length>=1&&wallet.positions.length<1){setWallet(stored);setMessage('A position was opened in another tab. Review the wallet before placing another order.');return}}}catch{/* fall through to the checks below */}
+  if(entriesBlocked){setMessage('Safe-disconnect protection is paused. Resume monitoring before opening another paper position.');return}
+  if(!mark){setMessage('Waiting for a fresh Deriv live price (the feed is disconnected or stale).');return}
+  if(!/^[A-Za-z0-9._-]{1,32}$/.test(symbol)){setMessage('Choose a valid market before placing a paper order.');return}
+  const sl=Number(stopLossPct),tp=Number(takeProfitPct)
+  if(!Number.isFinite(sl)||sl<=0||sl>50||!Number.isFinite(tp)||tp<=0||tp>100){setMessage('Stop loss must be 0.1–50% and take profit 0.1–100%.');return}
+  const p:Position={id:crypto.randomUUID(),side,symbol,marketName,amount:parsed,units:parsed/mark,entry:mark,stopLoss:mark*(side==='long'?1-sl/100:1+sl/100),takeProfit:mark*(side==='long'?1+tp/100:1-tp/100),openedAt:new Date().toISOString()}
+  // Check once for a precise message, then enforce again inside the state update so the limits hold against the latest wallet.
+  const result=openPaperPosition(wallet,p,unrealized)
+  if(!result.ok){setMessage(openReasons[result.reason]);return}
+  setWallet(w=>{const next=openPaperPosition(w,p,unrealized);return next.ok?next.wallet:w})
+  setMessage(`Paper ${side} opened at ${mark.toFixed(4)}. No broker order was sent.`)
+ }
+ // A position is only ever closed at a live quote for its own market. Falling back to the entry price (feed stale,
+ // disconnected, or a different market selected) would book zero P/L and hide a loss.
+ const close=useCallback((p:Position,exitPrice?:number)=>{
+  const exit=exitPrice??(p.symbol===symbol?mark:null)
+  if(exit===null||!Number.isFinite(exit)||exit<=0){setMessage(`Cannot close at a live price right now. Select ${p.marketName} and wait for a fresh quote.`);return}
+  setWallet(w=>closePaperPosition(w,p.id,exit,new Date().toISOString()))
+  setMessage('Position close requested. Wallet accounting is updated once per position.')
+ },[mark,symbol])
  useEffect(()=>{if(!mark)return;for(const position of wallet.positions){if(position.symbol!==symbol||autoClosed.current.has(position.id))continue;const stopHit=position.side==='long'?mark<=position.stopLoss:mark>=position.stopLoss;const targetHit=position.side==='long'?mark>=position.takeProfit:mark<=position.takeProfit;if(stopHit||targetHit){autoClosed.current.add(position.id);close(position,mark);setMessage(`Automatic ${stopHit?'stop-loss':'take-profit'} exit triggered for ${position.symbol}.`)}}},[mark,wallet.positions,symbol,close])
  const reset=()=>{if(!window.confirm('Reset the wallet to $10,000 and clear all paper trades?'))return;autoClosed.current.clear();setWallet({cash:START,positions:[],history:[],realized:0});setMessage('Demo wallet reset to $10,000.')}
  return <section className="paper-desk panel">
@@ -45,7 +74,7 @@ export default function PaperTradingDesk({price,symbol,marketName,entriesBlocked
     {entriesBlocked&&<p className="safe-entry-blocked">New paper entries are blocked until Safe-Disconnect monitoring is active again.</p>}<p className="paper-risk-note">Demo risk guard: max $10 per position, one open position and a $25 realized-plus-open loss stop. Paper spot-style simulation has no leverage, fees, spread or slippage. Short-side losses are capped at the reserved stake. Stop-loss and take-profit trigger from incoming live ticks; gaps may cause exit beyond the displayed level.</p><div className="paper-message">{message}</div><button type="button" className="paper-reset-button" onClick={reset}><RotateCcw size={13}/> Reset demo wallet</button>
    </div>
    <div className="paper-positions-panel"><div className="paper-subheading"><strong>Open positions</strong><span>{wallet.positions.length} ACTIVE</span></div>
-    {wallet.positions.length?<div className="paper-position-list">{wallet.positions.map(p=>{const now=p.symbol===symbol?(mark??p.entry):p.entry,pnl=(p.side==='long'?now-p.entry:p.entry-now)*p.units;return <div className="paper-position-row" key={p.id}><div className="paper-position-top"><span className={p.side==='long'?'paper-side-long':'paper-side-short'}>{p.side.toUpperCase()} · {p.marketName}</span><small>{new Date(p.openedAt).toLocaleTimeString()}</small></div><div className="paper-position-values"><div><small>ENTRY</small><strong>{p.entry.toFixed(4)}</strong></div><div><small>MARK</small><strong>{now.toFixed(4)}</strong></div><div><small>AMOUNT</small><strong>{usd(p.amount)}</strong></div><div><small>OPEN P/L</small><strong className={pnl>=0?'positive-text':'negative-text'}>{pnl>=0?'+':''}{usd(pnl)}</strong></div><div><small>STOP / TARGET</small><strong>{p.stopLoss.toFixed(4)} / {p.takeProfit.toFixed(4)}</strong></div></div><button type="button" className="paper-close-button" onClick={()=>close(p)}><X size={13}/> Close position</button></div>})}</div>:<div className="paper-empty">No open positions. Place a paper order to see it here.</div>}
+    {wallet.positions.length?<div className="paper-position-list">{wallet.positions.map(p=>{const live=p.symbol===symbol?mark:null,pnl=live===null?null:paperPositionPnl(p,live);return <div className="paper-position-row" key={p.id}><div className="paper-position-top"><span className={p.side==='long'?'paper-side-long':'paper-side-short'}>{p.side.toUpperCase()} · {p.marketName}</span><small>{new Date(p.openedAt).toLocaleTimeString()}</small></div><div className="paper-position-values"><div><small>ENTRY</small><strong>{p.entry.toFixed(4)}</strong></div><div><small>MARK</small><strong>{live===null?'—':live.toFixed(4)}</strong></div><div><small>AMOUNT</small><strong>{usd(p.amount)}</strong></div><div><small>OPEN P/L</small><strong className={pnl===null?'':pnl>=0?'positive-text':'negative-text'}>{pnl===null?'—':`${pnl>=0?'+':''}${usd(pnl)}`}</strong></div><div><small>STOP / TARGET</small><strong>{p.stopLoss.toFixed(4)} / {p.takeProfit.toFixed(4)}</strong></div></div><button type="button" className="paper-close-button" disabled={live===null} title={live===null?'Needs a fresh live price for this market':undefined} onClick={()=>close(p)}><X size={13}/> Close position</button></div>})}</div>:<div className="paper-empty">No open positions. Place a paper order to see it here.</div>}
     <div className="paper-subheading paper-history-heading"><strong>Recent closed positions</strong><span>{wallet.history.length} CLOSED</span></div>
     {wallet.history.length?<div className="paper-history-list">{wallet.history.slice(0,6).map(t=><div className="paper-history-row" key={t.id}><span className={t.side==='long'?'paper-side-long':'paper-side-short'}>{t.side.toUpperCase()} · {t.marketName}</span><small>{new Date(t.closedAt).toLocaleString()}</small><strong className={t.pnl>=0?'positive-text':'negative-text'}>{t.pnl>=0?'+':''}{usd(t.pnl)}</strong></div>)}</div>:<div className="paper-empty compact">Closed trades will appear here.</div>}
    </div>
