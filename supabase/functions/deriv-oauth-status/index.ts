@@ -67,6 +67,8 @@ Deno.serve(async (req: Request) => {
       accounts,
       tokenExpiresAt: expiresAt,
       accountsLastCheckedAt: data.accounts_last_checked_at,
+      accountListingEnabled: false,
+      tradeScopeRequested: false,
       tradingEnabled: false,
     }, headers);
   } catch (error) {
