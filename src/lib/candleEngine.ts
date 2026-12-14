@@ -50,7 +50,30 @@ export function evaluateCandleStrategy(prices:number[],rule:CandleRule,direction
 export type MarketTick = { epoch:number; quote:number }
 export type TimedCandle = Candle & { startEpoch:number; endEpoch:number }
 export type BacktestTrade = { signalEpoch:number; entryEpoch:number; expiryEpoch:number; entryPrice:number; exitPrice:number; outcome:'win'|'loss'|'tie'; profit:number }
-export type BacktestResult = { trades:BacktestTrade[]; signalsFound:number; wins:number; losses:number; ties:number; winRate:number; netProfit:number; grossProfit:number; stakeTotal:number; returnOnStake:number; maxDrawdown:number; expectancy:number; payoutRate:number; stake:number; expiryCandles:number; assumptions:string[] }
+export type WinRateEvidence = {
+ decisiveWinRate:number|null
+ breakEvenWinRate:number|null
+ edgePercentagePoints:number|null
+ wilson95:{lower:number;upper:number}|null
+}
+export function calculateWinRateEvidence(wins:number,losses:number,payoutRate:number):WinRateEvidence{
+ const validPayout=Number.isFinite(payoutRate)&&payoutRate>0
+ const breakEvenWinRate=validPayout?100/(1+payoutRate):null
+ const n=wins+losses
+ if(!Number.isInteger(wins)||!Number.isInteger(losses)||wins<0||losses<0||!validPayout||n===0){
+  return {decisiveWinRate:null,breakEvenWinRate,edgePercentagePoints:null,wilson95:null}
+ }
+ const p=wins/n,z=1.96,z2=z*z,denominator=1+z2/n
+ const center=p+z2/(2*n)
+ const margin=z*Math.sqrt((p*(1-p)/n)+(z2/(4*n*n)))
+ return {
+  decisiveWinRate:p*100,
+  breakEvenWinRate,
+  edgePercentagePoints:(p*100)-(breakEvenWinRate as number),
+  wilson95:{lower:Math.max(0,(center-margin)/denominator)*100,upper:Math.min(1,(center+margin)/denominator)*100},
+ }
+}
+export type BacktestResult = { trades:BacktestTrade[]; signalsFound:number; wins:number; losses:number; ties:number; winRate:number; netProfit:number; grossProfit:number; stakeTotal:number; returnOnStake:number; maxDrawdown:number; expectancy:number; payoutRate:number; stake:number; expiryCandles:number; evidence:WinRateEvidence; assumptions:string[] }
 export type BacktestResultOrError = BacktestResult | {error:string}
 
 /** Build aligned OHLC candles from Unix-second market ticks. Missing intervals remain explicit null gaps. */
@@ -99,7 +122,7 @@ export function backtestCandleStrategy(input:(TimedCandle|null)[],rule:CandleRul
  flush()
  const wins=trades.filter(t=>t.outcome==='win').length,losses=trades.filter(t=>t.outcome==='loss').length,ties=trades.filter(t=>t.outcome==='tie').length
  const stakeTotal=trades.length*stake,netProfit=trades.reduce((sum,t)=>sum+t.profit,0),grossProfit=trades.filter(t=>t.profit>0).reduce((sum,t)=>sum+t.profit,0)
- return {trades,signalsFound,wins,losses,ties,winRate:trades.length?(wins/trades.length)*100:0,netProfit,grossProfit,stakeTotal,returnOnStake:stakeTotal?(netProfit/stakeTotal)*100:0,maxDrawdown,expectancy:trades.length?netProfit/trades.length:0,payoutRate,stake,expiryCandles,assumptions:['Signals are evaluated only after candle close.','Entry is assumed at the next candle open; exit is the close after the configured expiry candles.','Win profit uses the supplied NET payout rate; loss is the full stake; ties refund stake.','No spread, slippage, latency, rejected orders, fees or quote changes are modelled.','Results are historical research, not a forecast or broker execution record.']}
+ return {trades,signalsFound,wins,losses,ties,winRate:trades.length?(wins/trades.length)*100:0,netProfit,grossProfit,stakeTotal,returnOnStake:stakeTotal?(netProfit/stakeTotal)*100:0,maxDrawdown,expectancy:trades.length?netProfit/trades.length:0,payoutRate,stake,expiryCandles,evidence:calculateWinRateEvidence(wins,losses,payoutRate),assumptions:['Signals are evaluated only after candle close.','Entry is assumed at the next candle open; exit is the close after the configured expiry candles.','Win profit uses the supplied NET payout rate; loss is the full stake; ties refund stake.','No spread, slippage, latency, rejected orders, fees or quote changes are modelled.','Results are historical research, not a forecast or broker execution record.']}
 }
 
 

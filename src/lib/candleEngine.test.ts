@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {backtestCandleStrategy,backtestCandleStrategyWithValidation,buildCandles,buildTimeCandles,evaluateCandleStrategy,type TimedCandle} from './candleEngine'
+import {backtestCandleStrategy,backtestCandleStrategyWithValidation,calculateWinRateEvidence,buildCandles,buildTimeCandles,evaluateCandleStrategy,type TimedCandle} from './candleEngine'
 describe('candle strategy engine',()=>{
  it('aggregates observations into OHLC candles',()=>{expect(buildCandles([10,12,9,11,14,13],3)).toEqual([{open:10,high:12,low:9,close:9},{open:11,high:14,low:11,close:13}])})
  it('keeps invalid tick slots from shifting candle boundaries',()=>{expect(buildCandles([10,11,Number.NaN,20,21,22],3)).toEqual([{open:10,high:11,low:10,close:11},{open:20,high:22,low:20,close:22}])})
@@ -52,6 +52,22 @@ describe('candle strategy engine',()=>{
   expect('error'in backtestCandleStrategyWithValidation(candles,'candle-streak','rise',1,1,.8)).toBe(true)
   const enough:TimedCandle[]=Array.from({length:120},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:102+i,low:100+i,close:101+i}))
   expect('error'in backtestCandleStrategyWithValidation(enough,'candle-streak','rise',1,1,.8,.9)).toBe(true)
+ })
+
+ it('calculates payout-adjusted break-even evidence and Wilson confidence bounds',()=>{
+  const evidence=calculateWinRateEvidence(60,40,.8)
+  expect(evidence.decisiveWinRate).toBe(60)
+  expect(evidence.breakEvenWinRate).toBeCloseTo(55.5555556,6)
+  expect(evidence.edgePercentagePoints).toBeCloseTo(4.4444444,6)
+  expect(evidence.wilson95?.lower).toBeLessThan(60)
+  expect(evidence.wilson95?.upper).toBeGreaterThan(60)
+ })
+ it('reports insufficient decisive outcomes without inventing a confidence interval',()=>{
+  const evidence=calculateWinRateEvidence(0,0,.8)
+  expect(evidence.decisiveWinRate).toBeNull()
+  expect(evidence.edgePercentagePoints).toBeNull()
+  expect(evidence.wilson95).toBeNull()
+  expect(calculateWinRateEvidence(10, 5, Number.NaN).breakEvenWinRate).toBeNull()
  })
 
 })
