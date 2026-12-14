@@ -21,7 +21,18 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
   const [message, setMessage] = useState('Load actual historical Deriv candles to run a payout-aware research test.')
   const [result, setResult] = useState<BacktestValidationResult | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
-  useEffect(() => () => { socketRef.current?.close(); socketRef.current = null }, [])
+  const timeoutRef = useRef<number | null>(null)
+  const mountedRef = useRef(false)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+      socketRef.current?.close()
+      socketRef.current = null
+    }
+  }, [])
 
   const run = () => {
     if (loading) return
@@ -38,22 +49,25 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     const finish = (nextMessage: string) => {
       if (settled) return
       settled = true
-      setLoading(false)
-      setMessage(nextMessage)
+      if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+      if (mountedRef.current) {
+        setLoading(false)
+        setMessage(nextMessage)
+      }
       if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close()
       if (socketRef.current === socket) socketRef.current = null
     }
-    const timeout = window.setTimeout(() => finish('Deriv history request timed out. Check your connection and retry.'), 15000)
+    timeoutRef.current = window.setTimeout(() => finish('Deriv history request timed out. Check your connection and retry.'), 15000)
     socket.onopen = () => {
       setMessage('Requesting timestamped OHLC history…')
       socket.send(JSON.stringify(request))
     }
     socket.onmessage = event => {
       let payload: unknown
-      try { payload = JSON.parse(event.data) } catch { window.clearTimeout(timeout); finish('Deriv sent an unreadable response. Please retry.'); return }
+      try { payload = JSON.parse(event.data) } catch { finish('Deriv sent an unreadable response. Please retry.'); return }
       const root = payload as Record<string, unknown>
-      if (root.msg_type !== 'candles' && !root.error) return
-      window.clearTimeout(timeout)
+      if (root.msg_type !== 'candles' && !root.error && !root.errors) return
       const candles = parseDerivCandles(payload, interval)
       if ('error' in candles) { finish(candles.error); return }
       const test = backtestCandleStrategyWithValidation(candles, rule, direction, Math.max(1, Math.min(100, expiryCandles)), stake, payout)
@@ -61,10 +75,8 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
       setResult(test)
       finish(`Completed chronological validation: ${test.training.trades.length} training trades and ${test.outOfSample.trades.length} held-out trades from ${candles.filter(Boolean).length} valid Deriv candles.`)
     }
-    socket.onerror = () => { window.clearTimeout(timeout); finish('Could not connect to Deriv history. Check your internet connection.') }
-    socket.onclose = () => { window.clearTimeout(timeout); if (!settled) finish('Deriv closed the history connection before returning candles.') }
-    // Keep the timeout handle scoped to this request; closing/unmounting never leaves a pending socket.
-    socket.addEventListener('close', () => window.clearTimeout(timeout), { once: true })
+    socket.onerror = () => { finish('Could not connect to Deriv history. Check your internet connection.') }
+    socket.onclose = () => { if (!settled) finish('Deriv closed the history connection before returning candles.') }
   }
 
   const exportCsv = () => {
