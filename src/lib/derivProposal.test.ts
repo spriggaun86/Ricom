@@ -18,18 +18,20 @@ describe('Deriv proposal quote adapter', () => {
   })
 
   it('derives net payout rate from the current total payout and stake quote', () => {
-    const quote = parseDerivProposal({ msg_type: 'proposal', proposal: { ask_price: 2, payout: 3.6, date_expiry: 1760000300 } })
+    const quote = parseDerivProposal({ msg_type: 'proposal', proposal: { ask_price: 2, payout: 3.6, date_expiry: 1760000300 } }, 'USD')
     expect('error' in quote).toBe(false)
     if (!('error' in quote)) {
       expect(quote.askPrice).toBe(2)
       expect(quote.payout).toBe(3.6)
       expect(quote.netPayoutRate).toBeCloseTo(0.8)
       expect(quote.expiryEpoch).toBe(1760000300)
+      expect(quote.currency).toBe('USD')
     }
   })
 
   it('rejects malformed proposal responses and surfaces API errors', () => {
     expect('error' in parseDerivProposal({ msg_type: 'proposal', proposal: { ask_price: 0, payout: 2 } })).toBe(true)
+    expect('error' in parseDerivProposal({ msg_type: 'proposal', proposal: { ask_price: 2, payout: 2 } })).toBe(true)
     expect(parseDerivProposal({ errors: [{ message: 'Market closed' }] })).toEqual({ error: 'Market closed' })
     expect(parseDerivProposal({ error: { message: 'Invalid duration' } })).toEqual({ error: 'Invalid duration' })
   })
