@@ -314,3 +314,23 @@ A read-only check of the connected Supabase project confirmed:
 No schema mutation, migration repair, secret change, Edge Function deployment, or provider authorization was performed during this verification.
 
 **Current release gate:** reconcile migration history using a backed-up, reviewed process; test and apply the Deriv vault migration; configure secrets and deploy the three functions; then run a hosted Deriv OAuth smoke test. Separately, implement the forward-only currency-neutral billing migration before enabling checkout. Keep authenticated trading and all real-money execution disabled.
+
+
+## Follow-up verification — OAuth and research-engine hardening
+
+- **PR #34 merged:** pending Deriv OAuth sessions now validate the PKCE verifier and 64-character state format before exchange, require a safe-integer expiry and reject the exact expiry boundary. The OAuth builder defaults to `account_manage` only; requesting `trade` requires an explicit future code change. Base64URL encoding of PKCE material is covered by the existing verifier/challenge tests.
+- **PR #35 merged:** the engulfing-candle rule now waits for its required previous candle before evaluating. This prevents the historical backtest loop from dereferencing an undefined previous candle on its first iteration.
+- The PR #35 CI run completed successfully: dependency audit, strategy engine tests, Deriv Edge Function type-check, token-vault tests and production app build all passed. The post-merge main-branch CI run also completed successfully.
+- These checks validate repository code only. They do not prove the Cloudflare Worker is deployed or that a Deriv OAuth connection works against a live user account.
+
+### Deployment status clarification
+
+The Cloudflare Workers Builds check associated with main commit `466ea78b056feb74b7423ed9d867a3c2a0ddfd62` reported **failure**, even though that commit's GitHub Actions build passed. Later main-branch GitHub CI runs passed, but a successful Cloudflare production deployment has not been independently confirmed from the available deployment evidence. Treat the hosted deployment and public smoke test as still open until the Cloudflare dashboard shows a successful production build and the smoke test passes.
+
+### Next engineering sequence
+
+1. Resolve the Supabase migration-ledger drift using a backup and reviewed reconciliation; do not run a blind production `db push`.
+2. Apply and verify the Deriv token-vault migration, then configure the exact OAuth secrets and deploy the three OAuth Edge Functions.
+3. Complete a hosted OAuth smoke test while keeping the scope at `account_manage`.
+4. Design and test a demo-only authenticated account session and broker-authoritative risk gateway before considering any trade permission.
+5. Keep live execution, customer deposits and checkout disabled.
