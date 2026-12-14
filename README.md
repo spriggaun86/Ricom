@@ -53,3 +53,8 @@ Ricom uses a Free + Pro subscription model. Planned pricing is currently display
 The Supabase billing foundation stores subscription status and payment transaction records. Users can read only their own records; browser clients cannot create or modify billing records. Payment verification and subscription activation must be performed by a trusted server-side provider webhook after merchant credentials are configured. Never put provider secrets or Supabase service-role keys in frontend code.
 
 Ricom remains a simulation and strategy-research product. It does not execute broker trades or accept trading deposits.
+
+
+## Production operations and security
+
+See [the production operations runbook](docs/PRODUCTION_RUNBOOK.md) for release checks, smoke tests and rollback steps, and [the Supabase security review](docs/SUPABASE_SECURITY_REVIEW.md) for the live RLS, grants, migration-history and Edge Function review. The database's historical migration set is currently incomplete in this repository; do not replay it into a fresh production project until the missing original migrations are recovered.
