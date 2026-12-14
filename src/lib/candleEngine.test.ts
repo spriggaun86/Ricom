@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {buildCandles,evaluateCandleStrategy} from './candleEngine'
+import {backtestCandleStrategy,buildCandles,buildTimeCandles,evaluateCandleStrategy} from './candleEngine'
 describe('candle strategy engine',()=>{
  it('aggregates observations into OHLC candles',()=>{expect(buildCandles([10,12,9,11,14,13],3)).toEqual([{open:10,high:12,low:9,close:9},{open:11,high:14,low:11,close:13}])})
  it('keeps invalid tick slots from shifting candle boundaries',()=>{expect(buildCandles([10,11,Number.NaN,20,21,22],3)).toEqual([{open:10,high:11,low:10,close:11},{open:20,high:22,low:20,close:22}])})
@@ -12,4 +12,27 @@ describe('candle strategy engine',()=>{
  it('does not stitch indicator history across a fully invalid candle window',()=>{const before=Array.from({length:90},(_,i)=>100+i*.1),after=Array.from({length:30},(_,i)=>120+i*.1);const result=evaluateCandleStrategy([...before,0,0,0,...after],'ema-cross','rise');expect('error'in result).toBe(true);if('error'in result)expect(result.error).toContain('10 candles')})
  it('refuses to evaluate when the latest candle window is entirely invalid',()=>{const result=evaluateCandleStrategy([...Array.from({length:30},(_,i)=>100+i),0,0,0],'candle-streak','rise');expect('error'in result).toBe(true);if('error'in result)expect(result.error).toContain('latest market observations')})
  it('rejects a sample containing no valid positive prices',()=>{expect('error'in evaluateCandleStrategy([0,Number.NaN,-1],'rsi-reversal','rise')).toBe(true)})
+ it('builds aligned time candles and preserves missing intervals',()=>{
+  const result=buildTimeCandles([{epoch:100,quote:10},{epoch:105,quote:12},{epoch:120,quote:9}],10)
+  expect(result).toEqual([{startEpoch:100,endEpoch:110,open:10,high:12,low:10,close:12},null,{startEpoch:120,endEpoch:130,open:9,high:9,low:9,close:9}])
+ })
+ it('rejects invalid time-candle intervals',()=>{expect(buildTimeCandles([{epoch:100,quote:10}],0)).toEqual([])})
+ it('backtests with next-candle entry and supplied net payout',()=>{
+  const candles=Array.from({length:40},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
+  const result=backtestCandleStrategy(candles,'candle-streak','rise',1,2,.8)
+  expect('error'in result).toBe(false)
+  if(!('error'in result)){expect(result.trades.length).toBeGreaterThan(0);expect(result.trades[0].entryPrice).toBeGreaterThan(0);expect(result.netProfit).toBe(result.wins*1.6-result.losses*2);expect(result.assumptions.length).toBeGreaterThan(0)}
+ })
+ it('does not carry backtest signals across time gaps',()=>{
+  const candles=Array.from({length:12},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
+  candles.splice(5,0,null)
+  const result=backtestCandleStrategy(candles,'candle-streak','rise',1,1,.8)
+  expect('error'in result).toBe(false)
+  if(!('error'in result))expect(result.trades.every(t=>t.signalEpoch<=t.entryEpoch&&t.entryEpoch<t.expiryEpoch)).toBe(true)
+ })
+ it('rejects invalid payout assumptions',()=>{
+  const result=backtestCandleStrategy([{startEpoch:0,endEpoch:60,open:1,high:1,low:1,close:1}],'candle-streak','rise',1,1,0)
+  expect('error'in result).toBe(true)
+ })
+
 })
