@@ -54,9 +54,23 @@ Never add a Supabase secret/service-role key to browser code or commit credentia
 
 ## Subscriptions and payments
 
-Ricom uses a Free + Pro subscription model. Planned pricing is currently displayed in the billing interface and must be reviewed for each launch market. Potential payment options include PayPal, M-Pesa, Chime (where eligible), and Flutterwave-supported cards and local methods. These are planned options, not active checkout methods; availability depends on provider coverage, merchant eligibility, and account approval. Checkout remains disabled until provider onboarding, secure server-side payment verification, webhook handling, and subscription activation are tested.
+Ricom's initial pricing is displayed in USD:
 
-The Supabase billing foundation stores subscription status and payment transaction records. Users can read only their own records; browser clients cannot create or modify billing records. Payment verification and subscription activation must be performed by a trusted server-side provider webhook after merchant credentials are configured. Never put provider secrets or Supabase service-role keys in frontend code.
+- Free: $0
+- Pro: $3.99/month or $39.99/year
+
+The first payment integration target is Flutterwave:
+- Kenyan M-Pesa collection in KES.
+- Visa/Mastercard card collection.
+- Card-based recurring plans; M-Pesa renewals are manual initially because Flutterwave recurring plans are card-only.
+
+PayPal is a later international option, subject to merchant eligibility and separate integration. Chime is not listed as a checkout method because it is a US consumer banking service, not a general-purpose global merchant gateway.
+
+**Checkout is not live.** The billing UI is a pricing and payment-method preview only. Merchant onboarding, a currency-aware billing schema, server-side checkout creation, signed webhook verification, idempotent payment processing, refund handling and subscription entitlement tests must be completed before accepting money. Do not activate subscriptions from a browser redirect or client-supplied payment status.
+
+The current billing database foundation is KES-only (amount_kes and a currency = 'KES' constraint). Before live USD or multi-currency checkout, add and test a forward-only migration for provider-neutral amount/currency fields and provider references. Do not edit an already-applied migration.
+
+Payment provider secrets belong only in Supabase Edge Function secrets. Never expose them in Vite/browser environment variables or commit them.
 
 Ricom remains a simulation and strategy-research product. It does not execute broker trades or accept trading deposits.
 
