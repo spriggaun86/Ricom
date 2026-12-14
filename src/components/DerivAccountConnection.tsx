@@ -1,0 +1,168 @@
+import { useEffect, useRef, useState } from 'react'
+import { Activity, CheckCircle2, ExternalLink, Link2, RefreshCw, ShieldCheck, Wallet } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { beginDerivOAuth, consumeDerivOAuthCallback } from '../lib/derivOAuth'
+
+type DerivAccount = {
+  account_id: string
+  loginid: string | null
+  currency: string | null
+  account_type: string | null
+  balance: number | null
+}
+type ConnectionStatus = {
+  connected: boolean
+  expired?: boolean
+  accounts?: DerivAccount[]
+  tokenExpiresAt?: string | null
+  accountsLastCheckedAt?: string | null
+  tradingEnabled?: false
+}
+
+const clientId = import.meta.env.VITE_DERIV_OAUTH_CLIENT_ID as string | undefined
+const redirectUri = import.meta.env.VITE_DERIV_OAUTH_REDIRECT_URI as string | undefined
+
+export default function DerivAccountConnection({ userId }: { userId: string | null }) {
+  const [status, setStatus] = useState<ConnectionStatus>({ connected: false, accounts: [] })
+  const [loading, setLoading] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [message, setMessage] = useState('')
+  const callbackHandled = useRef(false)
+  const configured = Boolean(clientId?.trim() && redirectUri?.startsWith('https://'))
+
+  const loadStatus = async () => {
+    if (!supabase || !userId) {
+      setStatus({ connected: false, accounts: [] })
+      return
+    }
+    setLoading(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('deriv-oauth-status', { body: {} })
+      if (error || data?.error) throw new Error(data?.error || error?.message || 'Could not load Deriv connection.')
+      setStatus({
+        connected: data?.connected === true,
+        expired: data?.expired === true,
+        accounts: Array.isArray(data?.accounts) ? data.accounts : [],
+        tokenExpiresAt: typeof data?.tokenExpiresAt === 'string' ? data.tokenExpiresAt : null,
+        accountsLastCheckedAt: typeof data?.accountsLastCheckedAt === 'string' ? data.accountsLastCheckedAt : null,
+        tradingEnabled: false,
+      })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not load Deriv connection.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadStatus()
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId || !supabase || callbackHandled.current) return
+    const query = new URLSearchParams(window.location.search)
+    if (!query.has('code') && !query.has('error')) return
+    callbackHandled.current = true
+
+    const callback = consumeDerivOAuthCallback(window.location.href)
+    window.history.replaceState({}, document.title, window.location.pathname)
+    if (!callback.ok) {
+      const reasons: Record<string, string> = {
+        no_pending_attempt: 'No pending Deriv connection was found. Start again from Settings.',
+        expired: 'The Deriv authorization attempt expired. Start again.',
+        provider_denied: 'Deriv authorization was cancelled or denied.',
+        missing_code: 'Deriv did not return an authorization code.',
+        state_mismatch: 'The Deriv callback could not be verified. Start again.',
+        invalid_session: 'The saved Deriv authorization attempt is invalid. Start again.',
+      }
+      setMessage(reasons[callback.reason] || 'Deriv authorization failed. Start again.')
+      return
+    }
+
+    let active = true
+    setConnecting(true)
+    setMessage('Finishing secure Deriv account connection…')
+    void supabase.functions.invoke('deriv-oauth-exchange', {
+      body: { code: callback.code, codeVerifier: callback.verifier, state: callback.state },
+    }).then(({ data, error }) => {
+      if (!active) return
+      if (error || data?.error) throw new Error(data?.error || error?.message || 'Deriv connection failed.')
+      setStatus({
+        connected: data?.connected === true,
+        accounts: Array.isArray(data?.accounts) ? data.accounts : [],
+        tokenExpiresAt: typeof data?.tokenExpiresAt === 'string' ? data.tokenExpiresAt : null,
+        tradingEnabled: false,
+      })
+      setMessage(typeof data?.message === 'string' ? data.message : 'Deriv account connected securely.')
+    }).catch(error => {
+      if (active) setMessage(error instanceof Error ? error.message : 'Deriv connection failed. Start again.')
+    }).finally(() => {
+      if (active) setConnecting(false)
+    })
+    return () => { active = false }
+  }, [userId])
+
+  const connect = async () => {
+    if (!supabase || !userId) {
+      setMessage('Sign in to Ricom before connecting a Deriv account.')
+      return
+    }
+    if (!configured || !clientId || !redirectUri) {
+      setMessage('Deriv OAuth is not configured yet. An administrator must add the registered client ID and HTTPS callback URL to the Ricom frontend environment.')
+      return
+    }
+    setConnecting(true)
+    setMessage('')
+    try {
+      const authorizationUrl = await beginDerivOAuth({
+        clientId,
+        redirectUri,
+        scopes: ['account_manage', 'trade'],
+      })
+      const state = new URL(authorizationUrl).searchParams.get('state')
+      if (!state) throw new Error('Ricom could not create a secure Deriv authorization state.')
+      const { data, error } = await supabase.functions.invoke('deriv-oauth-start', { body: { state } })
+      if (error || data?.error || data?.registered !== true) {
+        throw new Error(data?.error || error?.message || 'Ricom could not register the secure connection attempt.')
+      }
+      window.location.assign(authorizationUrl)
+    } catch (error) {
+      setConnecting(false)
+      setMessage(error instanceof Error ? error.message : 'Could not start the Deriv connection.')
+    }
+  }
+
+  return (
+    <section className="panel payment-panel deriv-connection-panel">
+      <div className="panel-heading">
+        <div><div className="panel-kicker">AUTHENTICATED BROKER LINK</div><h2>Connect your Deriv account</h2></div>
+        <span className={status.connected ? 'billing-status active' : 'billing-status'}>
+          {loading ? 'CHECKING' : connecting ? 'CONNECTING' : status.connected ? 'CONNECTED' : status.expired ? 'EXPIRED' : 'NOT CONNECTED'}
+        </span>
+      </div>
+      <p className="billing-footnote">Authorize Ricom through Deriv. Your access token is exchanged and encrypted on the server; it is never stored in browser storage or returned to this page.</p>
+      {!userId && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Sign in to Ricom to connect a Deriv account.</div>}
+      {userId && !configured && <div className="deriv-connect-notice"><Activity size={17}/> OAuth setup is pending. The Deriv client ID and exact registered HTTPS callback URL have not been added to the frontend environment.</div>}
+      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Account access is available to Ricom's backend only.</span></div>}
+      {!!status.accounts?.length && <div className="deriv-account-list">
+        {status.accounts.map(account => <div className="deriv-account-card" key={account.account_id}>
+          <div className="deriv-account-icon"><Wallet size={18}/></div>
+          <div className="deriv-account-info"><strong>{account.loginid || account.account_id}</strong><small>{account.account_type || 'Deriv account'} · {account.currency || 'Currency unavailable'}</small></div>
+          <div className="deriv-account-balance"><strong>{account.balance === null ? '—' : account.balance.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + (account.currency || '')}</strong><small>Broker-reported balance</small></div>
+        </div>)}
+      </div>}
+      {status.connected && status.tokenExpiresAt && <div className="settings-row"><span>Authorization expires</span><strong>{new Date(status.tokenExpiresAt).toLocaleString()}</strong></div>}
+      <div className="deriv-connect-actions">
+        <button className="button button-primary" onClick={() => void connect()} disabled={!userId || !configured || connecting}>
+          <Link2 size={15}/>{connecting ? 'Connecting…' : status.connected ? 'Reconnect Deriv' : 'Connect Deriv'}
+        </button>
+        <button className="button button-secondary" onClick={() => void loadStatus()} disabled={!userId || loading || connecting}>
+          <RefreshCw size={14}/> Refresh status
+        </button>
+        <a className="text-action deriv-provider-link" href="https://deriv.com" target="_blank" rel="noreferrer">Deriv <ExternalLink size={13}/></a>
+      </div>
+      {message && <div className="run-message deriv-connect-message" role="status" aria-live="polite"><span className="message-dot"/>{message}</div>}
+      <div className="deriv-safety-note"><ShieldCheck size={15}/><span>Account linking only. Ricom does not place orders, close contracts or enable real-money trading. Demo execution and server-side risk checks remain separate release gates.</span></div>
+    </section>
+  )
+}
