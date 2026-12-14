@@ -15,6 +15,7 @@ import CandleChart from './components/CandleChart'
 import HistoricalBacktest from './components/HistoricalBacktest'
 import PaperTradingDesk from './components/PaperTradingDesk'
 import SafeDisconnectPanel from './components/SafeDisconnectPanel'
+import DerivAccountConnection from './components/DerivAccountConnection'
 
 type Strategy = {
   id: string
@@ -136,6 +137,11 @@ export default function App() {
   const [assistantInput, setAssistantInput] = useState('')
   const [assistantBusy, setAssistantBusy] = useState(false)
   const [assistantMessages, setAssistantMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([])
+
+  useEffect(() => {
+    const callbackParams = new URLSearchParams(window.location.search)
+    if (callbackParams.has('code') || callbackParams.has('error')) setActiveTab('Settings')
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -642,6 +648,7 @@ export default function App() {
                 <p className="billing-footnote">Ricom can load active Deriv symbols, historical ticks, live price updates and available contract types. Markets are selected individually; availability depends on the symbols Deriv currently publishes.</p>
                 <p className="billing-footnote">This connection is read-only. It does not sign in to Deriv, request a trade proposal, place an order or handle customer funds.</p>
               </section>
+              <DerivAccountConnection userId={session?.user?.id || null} />
               <section className="panel payment-panel">
                 <div className="panel-heading"><div><div className="panel-kicker">SECURITY</div><h2>Account protection</h2></div><ShieldCheck size={19}/></div>
                 <p className="billing-footnote">Use a unique password and keep your sign-in details private. Email verification depends on the Supabase confirmation template and configured SMTP provider.</p>
