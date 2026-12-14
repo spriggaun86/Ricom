@@ -17,7 +17,7 @@ Never put the service-role key or any provider secret in browser code.
 
 ## Deploying
 
-1. Merge to `main` only when the **Ricom build** workflow is green (dependency install, audit, Vitest and production TypeScript/Vite build). The lockfile is now committed. CI uses `npm ci` and verifies a clean install; the bootstrap step is a no-op on subsequent runs.
+1. Merge to `main` only when the **Ricom build** workflow is green (dependency install, audit, Vitest and production TypeScript/Vite build). The lockfile is committed. CI uses strict `npm ci`.
 2. Cloudflare builds `npm run build` and serves `dist`. `public/_headers` ships the security headers.
 3. Apply any new database migrations (below) **before** the frontend that depends on them.
 4. Run the smoke test: `node scripts/smoke.mjs https://<production-url>` or run the **Ricom smoke test** workflow.
