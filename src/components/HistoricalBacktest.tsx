@@ -20,7 +20,6 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('Load actual historical Deriv candles to run a payout-aware research test.')
   const [result, setResult] = useState<BacktestResult | null>(null)
-  const [candleCount, setCandleCount] = useState(0)
   const socketRef = useRef<WebSocket | null>(null)
   useEffect(() => () => { socketRef.current?.close(); socketRef.current = null }, [])
 
@@ -59,7 +58,6 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
       if ('error' in candles) { finish(candles.error); return }
       const test = backtestCandleStrategy(candles, rule, direction, Math.max(1, Math.min(100, expiryCandles)), stake, payout)
       if ('error' in test) { finish(test.error); return }
-      setCandleCount(candles.filter(Boolean).length)
       setResult(test)
       finish(`Completed ${test.trades.length} historical outcomes from ${candles.filter(Boolean).length} valid Deriv candles. Gaps were excluded.`)
     }
