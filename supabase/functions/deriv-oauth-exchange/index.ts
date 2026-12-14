@@ -29,9 +29,7 @@ const decodeBase64 = (value: string) => {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 };
 
-async function encryptToken(token: string, userId: string, encodedKey: string) {
-  const rawKey = decodeBase64(encodedKey);
-  if (rawKey.length !== 32) throw new Error("RICOM_DERIV_TOKEN_ENCRYPTION_KEY must decode to 32 bytes");
+async function encryptToken(token: string, userId: string, rawKey: Uint8Array) {
   const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const additionalData = new TextEncoder().encode("ricom:deriv-token:v1:" + userId);
@@ -81,6 +79,16 @@ Deno.serve(async (req: Request) => {
     const encryptionKey = Deno.env.get("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey || !clientId || !redirectUri || !encryptionKey) {
       return json({ error: "Deriv connection is not configured by the administrator yet." }, headers, 503);
+    }
+
+    let encryptionKeyBytes: Uint8Array;
+    try {
+      encryptionKeyBytes = decodeBase64(encryptionKey);
+    } catch {
+      return json({ error: "Deriv connection is not configured correctly. Contact an administrator." }, headers, 503);
+    }
+    if (encryptionKeyBytes.length !== 32) {
+      return json({ error: "Deriv connection is not configured correctly. Contact an administrator." }, headers, 503);
     }
 
     const userToken = authorization.slice(7);
@@ -141,7 +149,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Deriv returned an invalid authorization response." }, headers, 502);
     }
 
-    const encrypted = await encryptToken(tokenPayload.access_token, user.id, encryptionKey);
+    const encrypted = await encryptToken(tokenPayload.access_token, user.id, encryptionKeyBytes);
     const expiresAt = new Date(Date.now() + tokenPayload.expires_in * 1000).toISOString();
 
     // Account discovery is best-effort: a transient account API failure must not burn the
