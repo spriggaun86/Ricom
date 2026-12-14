@@ -33,7 +33,7 @@ Copy the result directly into the Supabase secret field. Never paste it into cha
 
 1. Review and apply migration `20261214130000_deriv_oauth_token_vault.sql` only after reconciling the project's existing migration history. Do not run a blind `db push`.
 2. Configure the secrets above.
-3. Deploy `deriv-oauth-exchange` with JWT verification enabled.
+3. Deploy both `deriv-oauth-start` and `deriv-oauth-exchange` with JWT verification enabled.
 4. Verify the function is active and that unauthenticated requests receive 401.
 5. Before redirecting to Deriv, the frontend must call `deriv-oauth-start` with the generated CSRF `state` using the signed-in Supabase session. The function stores only its SHA-256 hash, binds it to the authenticated user, and expires it after ten minutes.
 6. Complete frontend callback integration so it consumes the pending PKCE attempt once and immediately POSTs `code`, `codeVerifier`, and `state` to `deriv-oauth-exchange` using the same signed-in Supabase session. The exchange endpoint atomically consumes the matching server-side state before contacting Deriv.
