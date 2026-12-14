@@ -23,6 +23,20 @@ describe('candle strategy engine',()=>{
   expect('error'in result).toBe(false)
   if(!('error'in result)){expect(result.trades.length).toBeGreaterThan(0);expect(result.trades[0].entryPrice).toBeGreaterThan(0);expect(result.netProfit).toBeCloseTo(result.wins*1.6-result.losses*2,8);expect(result.assumptions.length).toBeGreaterThan(0)}
  })
+ it('warms up the engulfing rule before reading the previous candle',()=>{
+  const candles:TimedCandle[]=[
+   {startEpoch:0,endEpoch:60,open:10,high:10.5,low:8.5,close:9},
+   {startEpoch:60,endEpoch:120,open:8.8,high:10.5,low:8.5,close:10.2},
+   {startEpoch:120,endEpoch:180,open:10.2,high:10.5,low:10.1,close:10.4},
+  ]
+  const result=backtestCandleStrategy(candles,'engulfing','rise',1,1,.8)
+  expect('error'in result).toBe(false)
+  if(!('error'in result)){
+   expect(result.signalsFound).toBe(1)
+   expect(result.trades).toHaveLength(1)
+   expect(result.trades[0].outcome).toBe('win')
+  }
+ })
  it('does not carry backtest signals across time gaps',()=>{
   const candles:(TimedCandle|null)[]=Array.from({length:12},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
   candles.splice(5,0,null)
