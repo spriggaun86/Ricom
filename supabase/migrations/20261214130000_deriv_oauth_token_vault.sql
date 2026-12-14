@@ -28,7 +28,7 @@ grant all on table public.deriv_oauth_exchange_limits to service_role;
 create or replace function public.consume_deriv_oauth_exchange_limit(p_user_id uuid)
 returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare current_count integer;
