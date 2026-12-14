@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { encryptDerivToken, safeDerivAccounts } from "../_shared/derivVault.ts";
+import { encryptDerivToken, hashDerivOAuthState, safeDerivAccounts } from "../_shared/derivVault.ts";
 
 const TOKEN_ENDPOINT = "https://auth.deriv.com/oauth2/token";
 const ACCOUNTS_ENDPOINT = "https://api.derivws.com/trading/v1/options/accounts";
@@ -77,8 +77,10 @@ Deno.serve(async (req: Request) => {
     if (!isRecord(body)) return json({ error: "A JSON object is required." }, headers, 400);
     const code = typeof body.code === "string" ? body.code.trim() : "";
     const verifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
+    const state = typeof body.state === "string" ? body.state : "";
     if (!/^[A-Za-z0-9._~-]{8,2048}$/.test(code) ||
-        !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
+        !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) ||
+        !/^[a-f0-9]{64}$/.test(state)) {
       return json({ error: "The Deriv authorization response is invalid. Restart the connection." }, headers, 400);
     }
 
@@ -93,6 +95,20 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Deriv connection is temporarily unavailable. Try again shortly." }, headers, 503);
     }
     if (!permitted) return json({ error: "Too many Deriv connection attempts. Wait one minute and retry." }, headers, 429);
+
+    // Consume a state hash registered before redirect. This binds the OAuth callback to
+    // this authenticated Ricom user and prevents callback replay or account-substitution CSRF.
+    const { data: consumedState, error: stateError } = await admin
+      .from("deriv_oauth_pending")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("state_hash", await hashDerivOAuthState(state))
+      .gt("expires_at", new Date().toISOString())
+      .select("user_id")
+      .maybeSingle();
+    if (stateError || !consumedState) {
+      return json({ error: "This Deriv connection attempt is missing, expired or already used. Restart the connection." }, headers, 400);
+    }
 
     const form = new URLSearchParams({
       grant_type: "authorization_code",
