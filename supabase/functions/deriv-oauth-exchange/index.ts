@@ -1,9 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { encryptDerivToken, hashDerivOAuthState, safeDerivAccounts } from "../_shared/derivVault.ts";
+import { encryptDerivToken, hashDerivOAuthState } from "../_shared/derivVault.ts";
 
 const TOKEN_ENDPOINT = "https://auth.deriv.com/oauth2/token";
-const ACCOUNTS_ENDPOINT = "https://api.derivws.com/trading/v1/options/accounts";
 
 const extraOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
   .split(",").map((value) => value.trim()).filter((value) => value.startsWith("https://"));
@@ -139,26 +138,12 @@ Deno.serve(async (req: Request) => {
     const encrypted = await encryptDerivToken(tokenPayload.access_token, user.id, encryptionKeyBytes);
     const expiresAt = new Date(Date.now() + tokenPayload.expires_in * 1000).toISOString();
 
-    // Account discovery is best-effort: a transient account API failure must not burn the
-    // single-use authorization code without securely saving the successfully exchanged token.
-    let accounts: Record<string, unknown>[] = [];
-    let accountsCheckedAt: string | null = null;
-    let accountsAvailable = false;
-    try {
-      const accountResponse = await fetch(ACCOUNTS_ENDPOINT, {
-        headers: { Authorization: "Bearer " + tokenPayload.access_token, Accept: "application/json" },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (accountResponse.ok) {
-        accounts = safeDerivAccounts(await accountResponse.json());
-        accountsCheckedAt = new Date().toISOString();
-        accountsAvailable = true;
-      } else {
-        console.warn("Deriv account discovery returned status", accountResponse.status);
-      }
-    } catch {
-      console.warn("Deriv account discovery did not complete");
-    }
+    // Initial OAuth asks for account_manage only. Deriv requires the broader
+    // trade scope to list Options accounts or issue authenticated WebSocket OTPs,
+    // so do not call those endpoints or request trade permission at this stage.
+    const accounts: Record<string, unknown>[] = [];
+    const accountsCheckedAt: string | null = null;
+    const accountsAvailable = false;
 
     const { error: saveError } = await admin.from("deriv_oauth_vault").upsert({
       user_id: user.id,
@@ -181,10 +166,12 @@ Deno.serve(async (req: Request) => {
       tokenExpiresAt: expiresAt,
       accounts,
       accountsAvailable,
+      accountListingEnabled: false,
+      tradeScopeRequested: false,
       accountsLastCheckedAt: accountsCheckedAt,
       message: accountsAvailable
         ? "Deriv account connected securely. Trading remains disabled until demo execution and risk controls are verified."
-        : "Deriv authorization is stored securely. Account details could not be loaded yet; reconnect later to refresh them.",
+        : "Deriv authorization is stored securely. Account listing and authenticated WebSocket access are withheld until Ricom's demo execution controls are approved.",
       tradingEnabled: false,
     }, headers);
   } catch (error) {
