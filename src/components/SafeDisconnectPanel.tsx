@@ -43,7 +43,9 @@ export default function SafeDisconnectPanel({
         .limit(1)
         .maybeSingle()
       if (readError) {
-        setError(readError.message)
+        // Fail closed: if the server state cannot be confirmed, do not leave a previously active state unblocked.
+        setError(`Could not confirm protection status: ${readError.message}. New paper entries remain blocked.`)
+        onBlockedChange(true)
         return
       }
       setRecord(data as ProtectionSession | null)

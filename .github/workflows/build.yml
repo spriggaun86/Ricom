@@ -14,7 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      # Reproducible install from the lockfile. Falls back to `npm install` only until
+      # package-lock.json is committed (generate it with `npm install`).
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Run strategy engine tests

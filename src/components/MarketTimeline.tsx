@@ -1,23 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Wifi, WifiOff } from 'lucide-react'
 type Tick = { epoch: number; quote: number }
 type SymbolItem = { symbol: string; display_name: string; market: string; submarket: string; pip: number }
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
+// A quote counts as fresh only if a live subscribed tick arrived within this window.
+// Measured by local receive time so a wrong device clock cannot mark every quote stale.
+const STALE_AFTER_MS = 30000
 
-export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void }) {
+export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
   const [symbols,setSymbols]=useState<SymbolItem[]>([])
   const [symbol,setSymbol]=useState('1HZ100V')
   const [ticks,setTicks]=useState<Tick[]>([])
   const [contracts,setContracts]=useState<ContractItem[]>([])
   const [status,setStatus]=useState<'connecting'|'live'|'offline'>('connecting')
   const [error,setError]=useState('')
+  const [fresh,setFresh]=useState(false)
+  const lastLiveAt=useRef<number|null>(null)
   useEffect(()=>{
     let socket:WebSocket|undefined
     let retry:number|undefined
     let alive=true
     const connect=()=>{
       setStatus('connecting')
+      lastLiveAt.current=null
+      setFresh(false)
       socket=new WebSocket(endpoint)
       socket.onopen=()=>{
         if(!alive)return
@@ -53,14 +60,16 @@ export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTi
             const quote=Number(data.tick.quote),epoch=Number(data.tick.epoch)
             if(Number.isFinite(quote)&&quote>0&&quote<=1e12&&Number.isFinite(epoch)&&epoch>0){
               setTicks(current=>[...current,{quote,epoch}].slice(-180))
+              lastLiveAt.current=Date.now()
+              setFresh(true)
               setStatus('live')
             }
           }
           if(data.msg_type==='contracts_for'&&data.contracts_for)setContracts((data.contracts_for.available||[]) as ContractItem[])
         }catch{setError('Could not read market response')}
       }
-      socket.onerror=()=>{if(alive){setStatus('offline');setError('Market connection interrupted')}}
-      socket.onclose=()=>{if(alive){setStatus('offline');retry=window.setTimeout(connect,4000)}}
+      socket.onerror=()=>{if(alive){lastLiveAt.current=null;setFresh(false);setStatus('offline');setError('Market connection interrupted')}}
+      socket.onclose=()=>{if(alive){lastLiveAt.current=null;setFresh(false);setStatus('offline');retry=window.setTimeout(connect,4000)}}
     }
     setTicks([])
     onTicksChange?.([])
@@ -69,6 +78,19 @@ export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTi
     return ()=>{alive=false;if(retry)window.clearTimeout(retry);socket?.close()}
   },[symbol,onTicksChange])
   useEffect(()=>{ onTicksChange?.(ticks.map(tick=>tick.quote)) },[ticks,onTicksChange])
+  // Expire the quote when live ticks stop arriving (silent socket stall, market closed, throttled tab).
+  useEffect(()=>{
+    const timer=window.setInterval(()=>{
+      const last=lastLiveAt.current
+      if(last!==null&&Date.now()-last>STALE_AFTER_MS){lastLiveAt.current=null;setFresh(false)}
+    },2000)
+    return ()=>window.clearInterval(timer)
+  },[])
+  useEffect(()=>{
+    onFreshnessChange?.(fresh)
+    return ()=>{ if(fresh) onFreshnessChange?.(false) }
+  },[fresh,onFreshnessChange])
+  const displayStatus=status==='live'&&!fresh?'stale':status
 
   const values=ticks.map(t=>t.quote).filter(Number.isFinite)
   const min=values.length?Math.min(...values):0
@@ -89,13 +111,14 @@ export default function MarketTimeline({ onTicksChange, onMarketChange }: { onTi
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER','DIGITMATCH','DIGITDIFF','DIGITOVER','DIGITUNDER','DIGITODD','DIGITEVEN'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
   return <section className="panel chart-panel market-timeline">
-    <div className="panel-heading"><div><div className="panel-kicker">DERIV PUBLIC MARKET DATA</div><h2>Live market timeline</h2></div><span className={`market-status ${status}`}>{status==='live'?<Wifi size={13}/>:<WifiOff size={13}/>} {status==='live'?'LIVE FEED':status.toUpperCase()}</span></div>
+    <div className="panel-heading"><div><div className="panel-kicker">DERIV PUBLIC MARKET DATA</div><h2>Live market timeline</h2></div><span className={`market-status ${displayStatus}`}>{displayStatus==='live'?<Wifi size={13}/>:<WifiOff size={13}/>} {displayStatus==='live'?'LIVE FEED':displayStatus==='stale'?'STALE QUOTE':displayStatus.toUpperCase()}</span></div>
     <div className="market-toolbar"><label>MARKET<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{marketSymbols.map(item=><option key={item.symbol} value={item.symbol}>{item.display_name} · {item.market.replaceAll('_',' ')}</option>)}{!marketSymbols.length&&<option value={symbol}>Loading available markets…</option>}</select></label><span className="market-type">{selected ? selected.market.replaceAll('_',' ').toUpperCase() : 'LOADING SYMBOLS'}</span></div>
     <div className="market-price"><strong>{current?current.quote.toFixed(decimals):'—'}</strong><span className={change>=0?'positive-text':'negative-text'}>{current&&previous?`${change>=0?'+':''}${change.toFixed(decimals)}`:'Waiting for ticks'}</span></div>
     <div className="chart-wrap market-chart"><div className="chart-y-labels"><span>{max?max.toFixed(decimals):'—'}</span><span>{values.length?((max+min)/2).toFixed(decimals):'—'}</span><span>{min?min.toFixed(decimals):'—'}</span></div><svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Live Deriv market price chart"><polyline points={points} fill="none" stroke="#e99a57" strokeWidth="1.7" vectorEffect="non-scaling-stroke"/></svg><div className="chart-x-labels"><span>Oldest</span><span>Recent</span><span>Live</span></div></div>
     <div className="chart-foot"><span><i className="legend-line"/> {ticks.length} price observations</span><span>{selected?.submarket||'Deriv'} · public feed</span></div>
     <div className="market-insights"><div><small>OBSERVED NET MOVE</small><strong className={sampleChange>=0?'positive-text':'negative-text'}>{sampleChange>=0?'+':''}{sampleChange.toFixed(decimals)} ({sampleChangePct>=0?'+':''}{sampleChangePct.toFixed(2)}%)</strong></div><div><small>OBSERVED RANGE</small><strong>{rangePct.toFixed(2)}%</strong></div><div><small>AVERAGE TICK CHANGE</small><strong>{averageTickMove.toFixed(decimals)}</strong></div><div><small>LAST UPDATE</small><strong>{lastUpdate}</strong></div></div>
     <div className="contract-info"><div><strong>Available Deriv contract types</strong><span>{contractNames.length?contractNames.join(' · '):'Checking available contracts…'}</span></div><small>{binaryContracts.length?`${binaryContracts.length} contract types listed for this market`:'No contract list returned for this symbol'}</small></div>
+    {displayStatus==='stale'&&<p className="market-error">No live tick received for over {STALE_AFTER_MS/1000} seconds. The displayed price may be out of date and is not used for paper orders or live tests until fresh ticks arrive</p>}
     {error&&<p className="market-error">{error}. Check your connection or choose another market.</p>}
     <p className="market-disclaimer">Read-only market data and contract availability from Deriv. This does not request quotes or place trades. Only currently active symbols exposed by Deriv are listed.</p>
   </section>

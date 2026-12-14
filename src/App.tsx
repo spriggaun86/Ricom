@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, Bot, Send, Sparkles,
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { buildCandles, evaluateCandleStrategy, type CandleRule } from './lib/candleEngine'
+import { GUEST_STRATEGIES_KEY, GUEST_TESTS_KEY, clearGuestData, loadGuestList, saveGuestList } from './lib/guestSession'
 import MarketTimeline from './components/MarketTimeline'
 import AdminConsole from './components/AdminConsole'
 import CandleChart from './components/CandleChart'
@@ -64,6 +65,35 @@ const ruleMeta: Record<CandleRule,{label:string;description:string}> = {
 'candle-streak':{label:'Three-candle momentum',description:'Checks for three consecutive candles closing in the selected direction.'},
 'donchian-midline':{label:'Donchian channel bias',description:'Compares price with the midpoint of the preceding 20-candle channel.'},
 }
+const GUEST_TEST_LIMIT = 50
+const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const clampNum = (value: unknown, fallback: number, low: number, high: number) => isNum(value) ? Math.min(high, Math.max(low, value)) : fallback
+// Guest data comes back from sessionStorage, so it is validated before it is trusted.
+const normalizeGuestTest = (value: unknown): TestRecord | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const r = value as Record<string, unknown>
+  if (typeof r.id !== 'string' || typeof r.strategyName !== 'string' || typeof r.marketSymbol !== 'string' || typeof r.time !== 'string') return null
+  if (!(r.ruleType as string in ruleMeta)) return null
+  if (r.direction !== 'rise' && r.direction !== 'fall') return null
+  if (r.result !== 'signal' && r.result !== 'no-signal') return null
+  if (typeof r.createdAt !== 'string' || !Number.isFinite(Date.parse(r.createdAt))) return null
+  if (!['threshold', 'directionalPercent', 'movesChecked', 'evaluatedSignals', 'resolvedSignals', 'favorableSignals'].every(key => isNum(r[key]))) return null
+  if (!Array.isArray(r.tickValues) || !r.tickValues.every(isNum)) return null
+  return { ...(r as unknown as TestRecord), sourceMode: r.sourceMode === 'live' ? 'live' : 'demo' }
+}
+const normalizeGuestStrategy = (value: unknown): Strategy | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const r = value as Record<string, unknown>
+  if (typeof r.id !== 'string' || !r.id.startsWith('local-') || typeof r.name !== 'string' || !r.name.trim()) return null
+  if (!(r.ruleType as string in ruleMeta)) return null
+  return {
+    id: r.id, name: r.name.slice(0, 80), market: typeof r.market === 'string' ? r.market : starter.market,
+    direction: r.direction === 'fall' ? 'fall' : 'rise', ruleType: r.ruleType as CandleRule,
+    stake: clampNum(r.stake, starter.stake, .1, 100), duration: clampNum(r.duration, starter.duration, 1, 10),
+    tickWindow: clampNum(r.tickWindow, starter.tickWindow, 1, 1000), threshold: clampNum(r.threshold, starter.threshold, 0, 100),
+    maxStake: clampNum(r.maxStake, starter.maxStake, .1, 100), maxTestsPerSession: clampNum(r.maxTestsPerSession, starter.maxTestsPerSession, 1, 100),
+  }
+}
 const sampleTicks = Array.from({ length: 360 }, (_, i) => (100 + Math.sin(i / 6) * 2.1 + Math.sin(i / 17) * 1.2 + i * 0.012 + Math.sin(i * 1.7) * 0.18).toFixed(5)).join(', ')
 
 export default function App() {
@@ -78,8 +108,10 @@ export default function App() {
   const [emailOtp, setEmailOtp] = useState('')
   const [activeTab, setActiveTab] = useState('Overview')
   const [strategy, setStrategy] = useState<Strategy>(starter)
-  const [strategies, setStrategies] = useState<Strategy[]>([])
-  const [tests, setTests] = useState<TestRecord[]>([])
+  const [strategies, setStrategies] = useState<Strategy[]>(() => loadGuestList(GUEST_STRATEGIES_KEY, normalizeGuestStrategy))
+  const [tests, setTests] = useState<TestRecord[]>(() => loadGuestList(GUEST_TESTS_KEY, normalizeGuestTest, GUEST_TEST_LIMIT))
+  const [quoteFresh, setQuoteFresh] = useState(false)
+  const wasSignedIn = useRef(false)
   const [historyHasMore, setHistoryHasMore] = useState(false)
   const [historyCursor, setHistoryCursor] = useState<{ createdAt: string; id: string } | null>(null)
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false)
@@ -136,9 +168,18 @@ export default function App() {
     setAuthMessage('Email confirmed. Your Ricom account is ready.')
   }, [session, awaitingEmailOtp])
 
+  // On sign-out, drop the account's data. This must not run on first load, or it would wipe restored guest data.
   useEffect(() => {
-    if (supabase && !session?.user) { setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryCursor(null) }
+    if (session?.user) { wasSignedIn.current = true; return }
+    if (supabase && wasSignedIn.current) {
+      wasSignedIn.current = false
+      setTests([]); setStrategies([]); setStrategy(starter); setSessionTestCount(0); setHistoryHasMore(false); setHistoryCursor(null)
+    }
   }, [session])
+
+  // Guest tests and saved strategies live in sessionStorage; signed-in data is never written there.
+  useEffect(() => { if (!session?.user) saveGuestList(GUEST_TESTS_KEY, tests, GUEST_TEST_LIMIT) }, [tests, session])
+  useEffect(() => { if (!session?.user) saveGuestList(GUEST_STRATEGIES_KEY, strategies) }, [strategies, session])
 
   useEffect(() => {
     const client = supabase
@@ -166,6 +207,7 @@ export default function App() {
     const client = supabase
     if (!client || !session?.user) return
     let alive = true
+    clearGuestData()
     setTests([])
     setStrategies([])
     setStrategy(starter)
@@ -264,6 +306,10 @@ export default function App() {
       setRunMessage(`Reference stake must be between $0.10 and your ${strategy.maxStake.toFixed(2)} demo cap.`)
       return
     }
+    if (runMode === 'live' && !quoteFresh) {
+      setRunMessage('The live Deriv feed is disconnected or stale, so buffered prices were not used. Wait for fresh ticks or switch to demo mode.')
+      return
+    }
     setRunning(true)
     const testSequence = runMode === 'live' ? marketTicks.join(',') : tickSequence
     const prices = testSequence.split(/[，,\s]+/).filter(Boolean).map(Number)
@@ -320,8 +366,8 @@ export default function App() {
       JSON.stringify(test.tickValues),
     ].map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
     const csv = [headers.join(','), ...rows].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(new Blob(['\\uFEFF', blob], { type: 'text/csv;charset=utf-8;' }))
+    // '﻿' is a real UTF-8 byte-order mark (an escaped backslash would export the literal text "﻿").
+    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' }))
     const anchor = document.createElement('a')
     anchor.href = url
     anchor.download = 'ricom-test-history.csv'
@@ -410,7 +456,9 @@ export default function App() {
       market: runMode === 'live' ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
       marketSymbol: runMode === 'live' ? selectedMarket.symbol : 'SAMPLE',
       marketDataStatus: runMode === 'live'
-        ? 'Deriv public market feed selected; this request does not include an independently verified quote timestamp.'
+        ? (quoteFresh
+          ? 'Deriv public market feed selected; fresh live ticks are arriving, but this request does not include an independently verified quote timestamp.'
+          : 'Deriv public market feed selected, but it is currently disconnected or stale; the observations below may be out of date.')
         : 'Synthetic/demo sequence; not a broker price feed.',
       latestPrice: prices.length ? prices[prices.length - 1] : null,
       recentObservations: prices,
@@ -539,8 +587,8 @@ export default function App() {
             <div className="stat-card"><div className="stat-top"><span>SAMPLE FOLLOW-THROUGH</span><TrendingUp size={17}/></div><div className="stat-value">{followThrough === null ? '—' : followThrough}<small>{followThrough === null ? '' : '%'}</small></div><div className="stat-foot"><span>{evaluatedSignals} signals tested · {favorableSignals}/{resolvedSignals} moved as selected</span><span>Supplied data only</span></div></div>
           </section>}
           {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''}`}>
-            <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} />
-            {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
+            <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} onFreshnessChange={setQuoteFresh} />
+            {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={quoteFresh && marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
             {activeTab === 'Simulation lab' && <CandleChart prices={runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)} />}
             {(activeTab === 'Overview' || activeTab === 'Strategy builder') && <section className="panel builder-panel"><div className="panel-heading"><div><div className="panel-kicker">RULE CONFIGURATION</div><h2>Strategy builder</h2></div><div className="builder-icon"><SlidersHorizontal size={17}/></div></div>
               <div className="field-group"><label>STARTER RULE PRESETS <span className="field-hint inline-hint">Configuration examples only</span></label><div className="preset-buttons strategy-library"><button type="button" key="ema-cross" onClick={() => updateStrategy({name:'EMA trend study',ruleType:'ema-cross' as CandleRule,direction:'rise',duration:3})}>EMA trend</button><button type="button" key="sma-cross" onClick={() => updateStrategy({name:'SMA cross study',ruleType:'sma-cross' as CandleRule,direction:'rise',duration:3})}>SMA cross</button><button type="button" key="rsi-reversal" onClick={() => updateStrategy({name:'RSI reversal study',ruleType:'rsi-reversal' as CandleRule,direction:'rise',duration:3})}>RSI reversal</button><button type="button" key="macd-cross" onClick={() => updateStrategy({name:'MACD study',ruleType:'macd-cross' as CandleRule,direction:'rise',duration:3})}>MACD</button><button type="button" key="bollinger-reversal" onClick={() => updateStrategy({name:'Bollinger study',ruleType:'bollinger-reversal' as CandleRule,direction:'rise',duration:3})}>Bollinger</button><button type="button" key="stochastic-reversal" onClick={() => updateStrategy({name:'Stochastic study',ruleType:'stochastic-reversal' as CandleRule,direction:'rise',duration:3})}>Stochastic</button><button type="button" key="breakout" onClick={() => updateStrategy({name:'Breakout study',ruleType:'breakout' as CandleRule,direction:'rise',duration:3})}>Breakout</button><button type="button" key="atr-breakout" onClick={() => updateStrategy({name:'ATR breakout study',ruleType:'atr-breakout' as CandleRule,direction:'rise',duration:3})}>ATR breakout</button><button type="button" key="inside-bar" onClick={() => updateStrategy({name:'Inside bar study',ruleType:'inside-bar' as CandleRule,direction:'rise',duration:3})}>Inside bar</button><button type="button" key="engulfing" onClick={() => updateStrategy({name:'Engulfing study',ruleType:'engulfing' as CandleRule,direction:'rise',duration:3})}>Engulfing</button><button type="button" key="candle-streak" onClick={() => updateStrategy({name:'Candle streak study',ruleType:'candle-streak' as CandleRule,direction:'rise',duration:3})}>Candle streak</button><button type="button" key="donchian-midline" onClick={() => updateStrategy({name:'Donchian study',ruleType:'donchian-midline' as CandleRule,direction:'rise',duration:3})}>Donchian</button></div></div>
