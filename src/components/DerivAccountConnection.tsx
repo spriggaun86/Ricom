@@ -148,7 +148,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       <div className="panel-heading">
         <div><div className="panel-kicker">AUTHENTICATED BROKER LINK</div><h2>Connect your Deriv account</h2></div>
         <span className={status.connected ? 'billing-status active' : 'billing-status'}>
-          {loading ? 'CHECKING' : connecting ? 'CONNECTING' : status.connected ? 'CONNECTED' : status.expired ? 'EXPIRED' : 'NOT CONNECTED'}
+          {loading ? 'CHECKING' : connecting ? 'CONNECTING' : status.connected ? 'AUTHORIZED' : status.expired ? 'EXPIRED' : 'NOT CONNECTED'}
         </span>
       </div>
       <p className="billing-footnote">Authorize Ricom through Deriv. Your access token is exchanged and encrypted on the server; it is never stored in browser storage or returned to this page.</p>
