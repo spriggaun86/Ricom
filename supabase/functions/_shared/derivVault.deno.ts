@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertNotEquals, assertRejects } from "jsr:@std/assert@1";
-import { encryptDerivToken, safeDerivAccounts } from "./derivVault.ts";
+import { encryptDerivToken, hashDerivOAuthState, safeDerivAccounts } from "./derivVault.ts";
 
 function fromBase64(value: string): ArrayBuffer {
   const bytes = Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
@@ -62,4 +62,14 @@ Deno.test("Deriv account metadata is allowlisted and malformed rows are dropped"
   assertEquals(accounts[1].balance, null);
   assert(!("token" in accounts[0]));
   assertEquals(safeDerivAccounts(null), []);
+});
+
+Deno.test("OAuth state is stored as a stable SHA-256 digest, not plaintext", async () => {
+  const first = await hashDerivOAuthState("a".repeat(64));
+  const second = await hashDerivOAuthState("a".repeat(64));
+  const different = await hashDerivOAuthState("b".repeat(64));
+  assertEquals(first.length, 64);
+  assertEquals(first, second);
+  assertNotEquals(first, different);
+  assertNotEquals(first, "a".repeat(64));
 });
