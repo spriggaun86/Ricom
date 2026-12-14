@@ -235,3 +235,34 @@ The spriggo-chat Edge Function was deployed after merge as version 7; Supabase r
 **Remaining hosted security gates:** Supabase leaked-password protection is still disabled, and the private schema must be confirmed excluded from PostgREST exposed schemas. Production SMTP, signup/recovery templates, Site URL and redirect allowlist also need a real account test. The migration ledger differences are documented in SUPABASE_SECURITY_REVIEW.md; do not run production db push without reconciling them.
 
 Ricom remains a research/demo/paper-trading beta. Authenticated Deriv execution, broker-side risk enforcement, live-deal reconciliation and payment verification are not implemented. Do not enable real-money trading or checkout.
+
+
+## 14 December 2026 follow-up — research validation and broker boundary
+
+This section supersedes older statements above that describe time-aligned candles, chronological validation, or payout-aware research as wholly missing. The older sections remain useful for broader release context, but their status descriptions were not refreshed after the subsequent research-engine merges.
+
+### Research capabilities now present on main
+
+- **Time-aligned OHLC construction:** `buildTimeCandles` groups ticks into timestamp-aligned intervals and preserves empty intervals as explicit gaps. It does not silently join observations across missing intervals.
+- **Payout-aware historical simulation:** the candle backtest supports a stake and net payout-rate assumption, reports wins/losses/ties, win rate, gross/net result, stake total, return on stake, drawdown and expectancy. It is a simplified research model, not a broker execution simulator.
+- **Current public proposal quote:** the research UI can request a public Deriv CALL/PUT proposal and derive the current net payout rate from the quoted ask price and payout. The quote is a current snapshot; it is not historical payout data for each past entry. Manual payout assumptions remain available.
+- **Chronological out-of-sample split:** the test period begins after the final training candle closes. A signal from the last training candle cannot be counted as an out-of-sample result.
+- **Statistical context:** the report includes break-even decisive win rate, observed decisive win rate, edge versus break-even and a 95% Wilson interval. The interval assumes independent outcomes; overlapping or correlated trades can make it overconfident.
+- **Transport and admin clarity:** public proposal quotes and public market data are explicitly distinguished from authenticated account sessions, contract purchases, deal monitoring and live reconciliation.
+
+### What remains missing — do not infer execution readiness
+
+- No Deriv account OAuth/authorization flow or authenticated demo account session is connected.
+- No account balance or open-contract feed is read from an authenticated account.
+- No order purchase, live deal monitoring, close/sell, settlement or transaction reconciliation exists.
+- No server-authoritative order gateway, idempotent order lifecycle, account-level risk limits or broker-side emergency stop exists.
+- The current proposal quote is public research data only. It does not authorize or submit a trade.
+- The local paper wallet and safe-disconnect watchdog do not protect or close a real Deriv contract.
+
+### Research-model limitations
+
+The payout-aware backtest is a screening tool. It uses a current payout quote (or a manual assumption) as a proxy for historical contract economics and does not model historical payout changes, spread, slippage, latency, rejected orders, market suspension or quote movement between signal and execution. Wilson confidence bounds are not adjusted for serial dependence or overlapping signals. A positive historical edge is not evidence of future profitability and must never trigger live trading automatically.
+
+### Verification snapshot after PRs 18–21
+
+The latest recorded CI verification after the research and admin-status changes passed 63 tests, the TypeScript/Vite production build, and dependency audit with zero high-severity vulnerabilities. This is repository CI evidence, not proof of a successful Cloudflare deployment or a live Deriv account connection. Re-run CI after later changes and complete the hosted smoke test independently.
