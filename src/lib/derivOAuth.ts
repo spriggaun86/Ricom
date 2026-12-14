@@ -79,12 +79,78 @@ export function parseDerivOAuthCallback(url: string, expectedState: string): Der
     return { ok: false, reason: 'state_mismatch' }
   }
 
-  // Constant-time comparison avoids leaking the first differing character.
   let difference = 0
   for (let index = 0; index < state.length; index += 1) {
     difference |= state.charCodeAt(index) ^ expectedState.charCodeAt(index)
   }
   if (difference !== 0) return { ok: false, reason: 'state_mismatch' }
-
   return { ok: true, code }
+}
+
+
+const OAUTH_SESSION_KEY = 'ricom.deriv.oauth.pending.v1'
+const OAUTH_SESSION_TTL_MS = 10 * 60 * 1000
+
+type OAuthSessionStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+type PendingDerivOAuth = {
+  verifier: string
+  state: string
+  expiresAt: number
+}
+
+/** Persist one short-lived PKCE attempt in tab-scoped storage before redirecting. */
+export async function beginDerivOAuth(input: {
+  clientId: string
+  redirectUri: string
+  scopes?: DerivOAuthScope[]
+  storage?: OAuthSessionStorage
+  now?: number
+}): Promise<string> {
+  const storage = input.storage ?? globalThis.sessionStorage
+  const pair = await createDerivPkcePair()
+  const pending: PendingDerivOAuth = {
+    verifier: pair.verifier,
+    state: pair.state,
+    expiresAt: (input.now ?? Date.now()) + OAUTH_SESSION_TTL_MS,
+  }
+  storage.setItem(OAUTH_SESSION_KEY, JSON.stringify(pending))
+  return buildDerivAuthorizationUrl({
+    clientId: input.clientId,
+    redirectUri: input.redirectUri,
+    state: pair.state,
+    challenge: pair.challenge,
+    scopes: input.scopes,
+  })
+}
+
+/**
+ * Consume and clear the pending OAuth attempt before returning credentials.
+ * The caller must immediately POST code + verifier to a trusted backend.
+ */
+export function consumeDerivOAuthCallback(
+  callbackUrl: string,
+  storage: OAuthSessionStorage = globalThis.sessionStorage,
+  now = Date.now(),
+): { ok: true; code: string; verifier: string } | { ok: false; reason: 'no_pending_attempt' | 'expired' | 'provider_denied' | 'missing_code' | 'state_mismatch' | 'invalid_session' } {
+  const raw = storage.getItem(OAUTH_SESSION_KEY)
+  storage.removeItem(OAUTH_SESSION_KEY)
+  if (!raw) return { ok: false, reason: 'no_pending_attempt' }
+
+  let pending: PendingDerivOAuth
+  try {
+    pending = JSON.parse(raw) as PendingDerivOAuth
+  } catch {
+    return { ok: false, reason: 'invalid_session' }
+  }
+
+  if (typeof pending.verifier !== 'string' || typeof pending.state !== 'string' ||
+      typeof pending.expiresAt !== 'number' || !Number.isFinite(pending.expiresAt)) {
+    return { ok: false, reason: 'invalid_session' }
+  }
+  if (now > pending.expiresAt) return { ok: false, reason: 'expired' }
+
+  const parsed = parseDerivOAuthCallback(callbackUrl, pending.state)
+  if (!parsed.ok) return parsed
+  return { ok: true, code: parsed.code, verifier: pending.verifier }
 }
