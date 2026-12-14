@@ -46,6 +46,16 @@ describe('Deriv OAuth PKCE foundation', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
   })
 
+  it('defaults to account-management scope only', () => {
+    const url = new URL(buildDerivAuthorizationUrl({
+      clientId: 'ricom-client',
+      redirectUri: 'https://ricom.example/callback',
+      state: 'csrf-state',
+      challenge: 'pkce-challenge',
+    }))
+    expect(url.searchParams.get('scope')).toBe('account_manage')
+  })
+
   it('requires complete OAuth configuration', () => {
     expect(() => buildDerivAuthorizationUrl({
       clientId: '', redirectUri: 'https://ricom.example/callback',
