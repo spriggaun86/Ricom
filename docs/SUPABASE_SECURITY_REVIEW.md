@@ -6,7 +6,7 @@
 
 ## Summary
 
-The deployed spriggo-chat Edge Function source matches the repository and Supabase reports it ACTIVE with JWT verification enabled. Live catalog inspection confirms RLS is enabled on the application tables. User-facing policies scope profile, strategy, simulation, test-history, subscription, payment and protection-session data to the authenticated owner, with admin access only where explicitly intended.
+The deployed spriggo-chat Edge Function is ACTIVE with JWT verification enabled. At review time its source matched main; this PR adds optional exact-origin ALLOWED_ORIGINS support, which must be deployed after merge with JWT verification still enabled. Live catalog inspection confirms RLS is enabled on the application tables. User-facing policies scope profile, strategy, simulation, test-history, subscription, payment and protection-session data to the authenticated owner, with admin access only where explicitly intended.
 
 This does not certify Ricom for live trading. There is no authenticated Deriv order gateway, broker-side risk engine or real-deal reconciliation in this release.
 
@@ -57,7 +57,7 @@ The five private protection implementation functions are also SECURITY DEFINER w
 
 ## spriggo-chat Edge Function
 
-The deployed function matches the repository source. Supabase reports it ACTIVE with verify_jwt enabled. Code review confirms it:
+The deployed function is ACTIVE with verify_jwt enabled. Its existing source matches the main-branch implementation; the PR adds optional ALLOWED_ORIGINS support. Redeploy the merged source after merge and keep verify_jwt enabled. Code review confirms it:
 - validates the bearer token with Supabase Auth getUser;
 - allows only explicitly configured origins and supports additional exact HTTPS origins via ALLOWED_ORIGINS;
 - accepts POST and OPTIONS only;
