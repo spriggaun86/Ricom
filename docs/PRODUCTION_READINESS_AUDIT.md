@@ -24,6 +24,7 @@ The admin console has now been expanded with database-backed user and platform m
 | Online users | Newly implemented | Signed-in users heartbeat every 30 seconds; admin count treats a user as online for 90 seconds after last heartbeat. |
 | Admin metrics | Newly implemented | Admin-only RPC returns registered users, online users, active subscriptions, strategy tests, active simulations and admin-account count. |
 | Deriv market data | Read-only | Public WebSocket feed for active symbols, historical ticks, live ticks and available contract types. |
+| Deriv OAuth | Code foundation merged, not deployed | PKCE callback, server-side one-time state, encrypted token vault and status UI are in main. Production migration, secrets, registered Deriv client and Edge Function deployment are still pending. Initial OAuth requests `account_manage` only; account listing and authenticated WebSocket access remain disabled. |
 | Strategy rules | Implemented, research-grade | EMA, SMA, RSI, MACD, Bollinger, Stochastic, breakout, ATR breakout, inside bar, engulfing, candle streak and Donchian. |
 | Strategy history | Implemented | Supabase-backed historical rule-test records and CSV export. |
 | Paper trading | Implemented, local only | $10,000 virtual wallet, long/short simulation, stop/target checks and local browser persistence. |
@@ -37,8 +38,10 @@ The admin console has now been expanded with database-backed user and platform m
 ### P0 — Deriv authenticated execution
 
 **Missing**
-- Deriv OAuth/account authorization and a verified demo-account connection.
-- Secure server-side custody and refresh/revocation of authorization credentials; never store trading tokens in browser storage.
+- Deploy and configure the Deriv OAuth foundation already present in main: reconcile/apply its migration, register the Deriv OAuth app, configure secrets and deploy the Edge Functions.
+- Upgrade authorization to the required `trade` scope only when the demo execution controls are ready; Deriv requires this scope for Options account listing and authenticated WebSocket OTP.
+- A verified demo-account session. The current OAuth link requests `account_manage` only and is not an authenticated trading session.
+- Provider-side revocation/disconnect handling; Deriv access tokens have no refresh token and require reauthorization on expiry. Never store tokens in browser storage.
 - Account identity, currency, balance and account-mode verification.
 - Contract proposal/quote requests and validation of symbol, contract type, duration, stake, payout and expiry.
 - Explicit user confirmation before any order is submitted.
@@ -214,7 +217,7 @@ schema but not exercised end to end. Items marked open need a person with dashbo
 - Password reset, resend-code and recovery flows; accessible sign-in dialog.
 - Error boundary, Cloudflare security headers (CSP, frame, referrer, HSTS), noscript fallback.
 - Client-side 5,000-observation cap that matches the database constraint.
-- Baseline migrations reconstructed from the live schema so staging can be built from the repository; migrations made re-runnable.
+- Baseline migration files are present, but the remote migration ledger has unresolved drift. Do not run production `db push` or assume a clean staging reset until the reconciliation report is followed.
 - Post-deploy smoke script, hourly uptime workflow, and an operations runbook.
 
 ## Audit conclusion
@@ -252,7 +255,8 @@ This section supersedes older statements above that describe time-aligned candle
 
 ### What remains missing — do not infer execution readiness
 
-- No Deriv account OAuth/authorization flow or authenticated demo account session is connected.
+- The OAuth authorization code path is now implemented in main (PKCE, server-registered one-time state, encrypted server-side token vault, and a Settings status panel), but it is not deployed or usable in production yet.
+- The initial OAuth flow requests only `account_manage`; it deliberately does not request `trade`, list Options accounts, or request an authenticated WebSocket OTP. There is still no authenticated demo account session.
 - No account balance or open-contract feed is read from an authenticated account.
 - No order purchase, live deal monitoring, close/sell, settlement or transaction reconciliation exists.
 - No server-authoritative order gateway, idempotent order lifecycle, account-level risk limits or broker-side emergency stop exists.
@@ -266,3 +270,32 @@ The payout-aware backtest is a screening tool. It uses a current payout quote (o
 ### Verification snapshot after PRs 18–21
 
 The latest recorded CI verification after the research and admin-status changes passed 63 tests, the TypeScript/Vite production build, and dependency audit with zero high-severity vulnerabilities. This is repository CI evidence, not proof of a successful Cloudflare deployment or a live Deriv account connection. Re-run CI after later changes and complete the hosted smoke test independently.
+
+
+## 14 December 2026 follow-up — Deriv OAuth foundation and migration gates
+
+### OAuth work merged to main
+
+- **PR #26:** authenticated `deriv-oauth-start` and `deriv-oauth-exchange` Edge Functions; ten-minute one-time state hash bound to the signed-in Ricom user; per-user rate limit; AES-256-GCM encrypted access-token vault with user-bound additional authenticated data; token never returned to the browser.
+- **PR #27:** Settings callback integration, authenticated status endpoint, one-time PKCE callback consumption, connection status display, and frontend build-variable gates.
+- **PR #28:** removed the initial Options account-list request and kept the OAuth scope at `account_manage`. Deriv documents `trade` as required for Options account listing and authenticated WebSocket OTP. Ricom deliberately withholds that scope until the demo execution controls are ready.
+
+All three PRs passed the repository CI checks, including npm audit, strategy tests, Deno type checks, token-vault regression tests and the production build. This is code/CI verification, not a production deployment or a live Deriv account test.
+
+### Hosted deployment is still blocked
+
+- The OAuth token-vault migration `20261214130000_deriv_oauth_token_vault.sql` is in the repository but is not applied to Supabase.
+- `deriv-oauth-start`, `deriv-oauth-exchange` and `deriv-oauth-status` are not deployed. The only currently listed Edge Function is `spriggo-chat`.
+- The Deriv OAuth client ID, exact HTTPS redirect URI and fresh 32-byte encryption key have not been configured as Supabase secrets; the public client ID and callback URL are also not configured as Cloudflare build variables.
+- The Connect button therefore remains disabled until the provider registration and deployment gates are complete.
+- The current OAuth token does not request `trade`; it cannot list Options accounts or obtain an authenticated WebSocket OTP. Do not describe this as a connected trading session.
+
+### Migration history
+
+The remote ledger has three repository migrations whose schema effects are present but whose versions are not recorded as applied, plus an extra `20261211123128` admin-presence record sharing a name with the later repository migration. The live schema, RLS policies, table grants and key function definitions were inspected read-only. The exact findings and safe repair sequence are in [MIGRATION_HISTORY_RECONCILIATION.md](MIGRATION_HISTORY_RECONCILIATION.md).
+
+No production migration repair, `db push`, or direct ledger edit was performed. Reconcile the history before applying the OAuth vault migration or deploying the functions that depend on it.
+
+### Current release boundary
+
+Ricom remains a research/demo/paper-trading beta. OAuth code is present but hosted account authorization is not operational. Authenticated WebSocket access, account listing, order placement, open-contract monitoring, close/sell, deal reconciliation, server-authoritative broker risk checks and payments remain unavailable. Real-money trading and checkout must stay disabled.
