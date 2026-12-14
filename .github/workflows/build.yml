@@ -25,8 +25,8 @@ jobs:
       - name: Type-check Deriv OAuth Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/deriv-oauth-exchange/index.ts
       - name: Test Deriv token vault encryption and metadata filtering
-        run: deno test --node-modules-dir=auto supabase/functions/_shared/derivVault.test.ts
+        run: deno test --node-modules-dir=auto supabase/functions/_shared/derivVault.deno.ts
       - name: Check Deriv OAuth Edge Function formatting
-        run: deno fmt --check supabase/functions/deriv-oauth-exchange/index.ts supabase/functions/_shared/derivVault.ts supabase/functions/_shared/derivVault.test.ts
+        run: deno fmt --check supabase/functions/deriv-oauth-exchange/index.ts supabase/functions/_shared/derivVault.ts supabase/functions/_shared/derivVault.deno.ts
       - name: Build production app
         run: npm run build
