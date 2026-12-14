@@ -31,6 +31,10 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
   const configured = Boolean(clientId?.trim() && redirectUri?.startsWith('https://'))
 
   const loadStatus = async () => {
+    if (!configured) {
+      setStatus({ connected: false, accounts: [] })
+      return
+    }
     if (!supabase || !userId) {
       setStatus({ connected: false, accounts: [] })
       return
