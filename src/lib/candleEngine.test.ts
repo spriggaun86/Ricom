@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {backtestCandleStrategy,buildCandles,buildTimeCandles,evaluateCandleStrategy} from './candleEngine'
+import {backtestCandleStrategy,buildCandles,buildTimeCandles,evaluateCandleStrategy,type TimedCandle} from './candleEngine'
 describe('candle strategy engine',()=>{
  it('aggregates observations into OHLC candles',()=>{expect(buildCandles([10,12,9,11,14,13],3)).toEqual([{open:10,high:12,low:9,close:9},{open:11,high:14,low:11,close:13}])})
  it('keeps invalid tick slots from shifting candle boundaries',()=>{expect(buildCandles([10,11,Number.NaN,20,21,22],3)).toEqual([{open:10,high:11,low:10,close:11},{open:20,high:22,low:20,close:22}])})
@@ -24,7 +24,7 @@ describe('candle strategy engine',()=>{
   if(!('error'in result)){expect(result.trades.length).toBeGreaterThan(0);expect(result.trades[0].entryPrice).toBeGreaterThan(0);expect(result.netProfit).toBeCloseTo(result.wins*1.6-result.losses*2,8);expect(result.assumptions.length).toBeGreaterThan(0)}
  })
  it('does not carry backtest signals across time gaps',()=>{
-  const candles=Array.from({length:12},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
+  const candles:(TimedCandle|null)[]=Array.from({length:12},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
   candles.splice(5,0,null)
   const result=backtestCandleStrategy(candles,'candle-streak','rise',1,1,.8)
   expect('error'in result).toBe(false)
