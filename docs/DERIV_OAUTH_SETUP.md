@@ -1,6 +1,6 @@
 # Deriv OAuth connection setup
 
-This is the server-side foundation for connecting a signed-in Ricom user to Deriv. It exchanges the one-time authorization code, discovers account metadata, encrypts the access token with AES-256-GCM, and stores it in a service-role-only table. The response never contains the access token.
+This is the server-side foundation for connecting a signed-in Ricom user to Deriv. It exchanges the one-time authorization code, encrypts the access token with AES-256-GCM, and stores it in a service-role-only table. The response never contains the access token. Initial linking requests only `account_manage`; it does not list accounts or request an authenticated WebSocket URL.
 
 ## Required provider setup
 
@@ -46,7 +46,7 @@ Do not add the encryption key or service-role key to Cloudflare frontend variabl
 4. Verify all three functions are active and that unauthenticated requests with an allowed Ricom Origin receive 401.
 5. Before redirecting to Deriv, the frontend must call `deriv-oauth-start` with the generated CSRF `state` using the signed-in Supabase session. The function stores only its SHA-256 hash, binds it to the authenticated user, and expires it after ten minutes.
 6. Complete frontend callback integration so it consumes the pending PKCE attempt once and immediately POSTs `code`, `codeVerifier`, and `state` to `deriv-oauth-exchange` using the same signed-in Supabase session. The exchange endpoint atomically consumes the matching server-side state before contacting Deriv.
-7. Test with a Deriv demo account. Confirm the token is not returned to the browser, browser roles cannot SELECT the vault table, and only the signed-in user's account metadata is returned.
+7. Test the OAuth link with a Deriv account. Confirm the token is not returned to the browser, browser roles cannot SELECT the vault table, and the UI clearly shows that account listing and trading are still disabled.
 8. Provider token revocation/disconnect semantics must be implemented before calling the connection lifecycle complete.
 
 ## Security properties and limits
@@ -57,7 +57,7 @@ Do not add the encryption key or service-role key to Cloudflare frontend variabl
 - The access token is encrypted with AES-256-GCM, a fresh 96-bit IV, and user-bound additional authenticated data before storage.
 - The vault table has RLS enabled, no user-facing policies, and no table privileges for `anon` or `authenticated`. Only `service_role` can access it.
 - Provider errors and credentials are not logged. Responses use `Cache-Control: no-store`.
-- Account discovery is best-effort. A successful token exchange is saved even if the account-list endpoint is temporarily unavailable.
+- The initial token does not request `trade`. Deriv requires `trade` for the Options account-list endpoint and authenticated WebSocket OTP; those calls are intentionally not made until demo execution controls are approved.
 - Deriv does not issue refresh tokens. On expiry or a 401, the user must authorize again.
 - This does not place orders, subscribe to open contracts, close deals, reconcile transactions, or enable live trading. Live execution remains disabled.
 
