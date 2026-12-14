@@ -21,7 +21,7 @@ describe('candle strategy engine',()=>{
   const candles=Array.from({length:40},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
   const result=backtestCandleStrategy(candles,'candle-streak','rise',1,2,.8)
   expect('error'in result).toBe(false)
-  if(!('error'in result)){expect(result.trades.length).toBeGreaterThan(0);expect(result.trades[0].entryPrice).toBeGreaterThan(0);expect(result.netProfit).toBe(result.wins*1.6-result.losses*2);expect(result.assumptions.length).toBeGreaterThan(0)}
+  if(!('error'in result)){expect(result.trades.length).toBeGreaterThan(0);expect(result.trades[0].entryPrice).toBeGreaterThan(0);expect(result.netProfit).toBeCloseTo(result.wins*1.6-result.losses*2,8);expect(result.assumptions.length).toBeGreaterThan(0)}
  })
  it('does not carry backtest signals across time gaps',()=>{
   const candles=Array.from({length:12},(_,i)=>({startEpoch:i*60,endEpoch:(i+1)*60,open:100+i,high:101+i,low:100+i,close:101+i}))
