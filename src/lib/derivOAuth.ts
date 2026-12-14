@@ -47,7 +47,7 @@ export function buildDerivAuthorizationUrl(input: {
     throw new Error('Deriv OAuth configuration is incomplete')
   }
 
-  const scopes = [...new Set(input.scopes ?? ['account_manage', 'trade'])]
+  const scopes = [...new Set(input.scopes ?? ['account_manage'])]
   if (scopes.length === 0) throw new Error('At least one Deriv OAuth scope is required')
 
   const url = new URL(AUTHORIZATION_ENDPOINT)
