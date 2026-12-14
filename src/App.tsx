@@ -604,15 +604,15 @@ export default function App() {
               <div className="billing-plans">
                 <article className="plan-card panel">
                   <div className="plan-topline"><span className="panel-kicker">START HERE</span><span className="plan-tag">CURRENT BASE</span></div>
-                  <h2>Free</h2><div className="plan-price">KSh 0 <small>/ forever</small></div>
+                  <h2>Free</h2><div className="plan-price">$0 <small>USD / forever</small></div>
                   <p className="plan-description">Explore Ricom's strategy workspace and simulation tools.</p>
                   <ul><li>Strategy builder</li><li>Offline rule testing</li><li>Saved test history</li></ul>
                   <button className="button button-secondary plan-button" disabled>{activeSubscription ? 'Included with your account' : 'Your current plan'}</button>
                 </article>
                 <article className="plan-card plan-featured panel">
                   <div className="plan-topline"><span className="panel-kicker">FOR POWER USERS</span><span className="plan-tag pro-tag">PRO · PLANNED</span></div>
-                  <h2>Pro</h2><div className="plan-price">KSh 499 <small>/ month</small></div>
-                  <div className="annual-price">Or KSh 4,999 per year</div>
+                  <h2>Pro</h2><div className="plan-price">$3.99 <small>USD / month</small></div>
+                  <div className="annual-price">Or $39.99 USD per year · save about 16%</div>
                   <p className="plan-description">For users who need deeper analysis and more room to work.</p>
                   <ul><li>Higher analysis limits</li><li>Expanded reports and exports</li><li>More saved strategy capacity</li><li>Priority feature access</li></ul>
                   <button className="button button-primary plan-button" disabled><CreditCard size={15}/> Checkout not available yet</button>
@@ -621,12 +621,11 @@ export default function App() {
               <section className="panel payment-panel">
                 <div className="panel-heading"><div><div className="panel-kicker">PAYMENT METHODS</div><h2>Global payment options</h2></div><ShieldCheck size={19}/></div>
                 <div className="payment-methods">
-                  <div className="payment-method"><CreditCard size={20}/><div><strong>PayPal</strong><small>International online payments · planned</small></div></div>
-                  <div className="payment-method"><Smartphone size={20}/><div><strong>M-Pesa</strong><small>Mobile money · supported markets only</small></div></div>
-                  <div className="payment-method"><CreditCard size={20}/><div><strong>Chime</strong><small>US payment option · subject to eligibility</small></div></div>
-                  <div className="payment-method"><CreditCard size={20}/><div><strong>Flutterwave</strong><small>Cards and local payment methods · planned</small></div></div>
+                  <div className="payment-method"><Smartphone size={20}/><div><strong>M-Pesa via Flutterwave</strong><small>Kenya · KES checkout · manual renewal initially</small></div><span className="payment-status">PLANNED</span></div>
+                  <div className="payment-method"><CreditCard size={20}/><div><strong>Visa / Mastercard via Flutterwave</strong><small>Card checkout · recurring card plans supported</small></div><span className="payment-status">PLANNED</span></div>
+                  <div className="payment-method"><CreditCard size={20}/><div><strong>PayPal</strong><small>International option · separate merchant setup required</small></div><span className="payment-status">LATER</span></div>
                 </div>
-                <p className="billing-footnote">These are planned payment options, not active checkout methods. Availability depends on each provider, country, merchant eligibility and account approval. Ricom will enable checkout only after provider onboarding, secure server-side payment verification and subscription activation are tested.</p>
+                <p className="billing-footnote">Prices are listed in USD. Flutterwave supports Kenyan card and M-Pesa collections in KES; the final local amount and any conversion must be shown before confirmation. Flutterwave recurring payment plans are card-only, so M-Pesa subscriptions will initially renew manually. Checkout remains disabled until merchant approval, server-side verification, refunds and subscription activation are tested.</p>
               </section>
             </section>
           ) : activeTab === 'Settings' ? (
