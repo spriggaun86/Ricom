@@ -99,7 +99,7 @@ function validateBacktestCandles(input:(TimedCandle|null)[]):string|null{
  let previousEnd:number|null=null
  for(let i=0;i<input.length;i++){
   const candle=input[i]
-  if(candle===null){previousEnd=null;continue}
+  if(candle===null)continue
   const values=[candle.startEpoch,candle.endEpoch,candle.open,candle.high,candle.low,candle.close]
   if(!values.every(Number.isFinite))return `Candle ${i+1} contains a non-finite field.`
   if(!Number.isInteger(candle.startEpoch)||!Number.isInteger(candle.endEpoch)||candle.startEpoch<0||candle.endEpoch<=candle.startEpoch)return `Candle ${i+1} has an invalid time range.`
