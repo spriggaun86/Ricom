@@ -1,0 +1,32 @@
+name: Ricom smoke test
+# Manual run after a deploy, plus an hourly uptime check once the SITE_URL repository variable is set
+# (Settings → Secrets and variables → Actions → Variables → SITE_URL = https://your-production-url).
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site URL to test (defaults to the SITE_URL repository variable)
+        required: false
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve URL
+        id: target
+        env:
+          INPUT_URL: ${{ github.event.inputs.url }}
+          VAR_URL: ${{ vars.SITE_URL }}
+        run: |
+          url="${INPUT_URL:-$VAR_URL}"
+          if [ -z "$url" ]; then echo "No URL configured; skipping."; echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "url=$url" >> "$GITHUB_OUTPUT"; fi
+      - name: Smoke test
+        if: steps.target.outputs.skip != 'true'
+        run: node scripts/smoke.mjs "${{ steps.target.outputs.url }}"

@@ -12,6 +12,7 @@ alter table private.user_roles enable row level security;
 revoke all on table private.user_roles from public, anon;
 grant select on table private.user_roles to authenticated;
 
+drop policy if exists "Users can read their own Ricom role" on private.user_roles;
 create policy "Users can read their own Ricom role"
 on private.user_roles for select to authenticated
 using (user_id = (select auth.uid()));
