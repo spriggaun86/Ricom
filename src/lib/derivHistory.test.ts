@@ -4,7 +4,7 @@ import { buildDerivHistoryRequest, parseDerivCandles } from './derivHistory'
 describe('Deriv historical candle adapter', () => {
   it('builds a bounded public OHLC history request', () => {
     expect(buildDerivHistoryRequest('1HZ100V', 60, 500, 100000)).toEqual({
-      ticks_history: '1HZ100V', start: 70000, end: 'latest', style: 'candles', granularity: 60, count: 500,
+      ticks_history: '1HZ100V', start: 70000, end: 'latest', style: 'candles', granularity: 60, count: 500, req_id: 1,
     })
   })
 
@@ -39,4 +39,9 @@ describe('Deriv historical candle adapter', () => {
   it('surfaces Deriv API errors', () => {
     expect(parseDerivCandles({ error: { message: 'Market unavailable' } }, 60)).toEqual({ error: 'Market unavailable' })
   })
+  it('surfaces structured public websocket errors', () => {
+    expect(parseDerivCandles({ errors: [{ status: 400, message: 'Invalid symbol' }] }, 60)).toEqual({ error: 'Invalid symbol' })
+    expect(parseDerivCandles({ errors: [{ status: 400 }] }, 60)).toEqual({ error: 'Deriv rejected the historical candle request.' })
+  })
+
 })

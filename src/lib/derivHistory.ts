@@ -10,6 +10,7 @@ export type DerivHistoryRequest = {
   style: 'candles'
   granularity: DerivCandleGranularity
   count: number
+  req_id: number
 }
 
 export function buildDerivHistoryRequest(
@@ -29,6 +30,7 @@ export function buildDerivHistoryRequest(
     style: 'candles',
     granularity: granularity as DerivCandleGranularity,
     count: lookbackCandles,
+    req_id: 1,
   }
 }
 
@@ -40,6 +42,11 @@ export function parseDerivCandles(payload: unknown, granularity: number, nowEpoc
   if (root.error && typeof root.error === 'object') {
     const message = (root.error as Record<string, unknown>).message
     return { error: typeof message === 'string' ? message : 'Deriv could not return historical candles.' }
+  }
+  if (Array.isArray(root.errors) && root.errors.length) {
+    const first = root.errors[0]
+    const message = first && typeof first === 'object' ? (first as Record<string, unknown>).message : null
+    return { error: typeof message === 'string' ? message : 'Deriv rejected the historical candle request.' }
   }
   if (!Array.isArray(root.candles)) return { error: 'Deriv returned no candle history for this market.' }
   const valid = new Map<number, TimedCandle>()
