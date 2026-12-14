@@ -95,7 +95,23 @@ export function buildTimeCandles(ticks:MarketTick[],intervalSeconds:number):(Tim
  * payoutRate is NET profit per unit stake on a win, sourced from a broker quote by the caller.
  * This is a simplified research model, not an execution simulator or a profitability guarantee.
  */
+function validateBacktestCandles(input:(TimedCandle|null)[]):string|null{
+ let previousEnd:number|null=null
+ for(let i=0;i<input.length;i++){
+  const candle=input[i]
+  if(candle===null){previousEnd=null;continue}
+  const values=[candle.startEpoch,candle.endEpoch,candle.open,candle.high,candle.low,candle.close]
+  if(!values.every(Number.isFinite))return `Candle ${i+1} contains a non-finite field.`
+  if(!Number.isInteger(candle.startEpoch)||!Number.isInteger(candle.endEpoch)||candle.startEpoch<0||candle.endEpoch<=candle.startEpoch)return `Candle ${i+1} has an invalid time range.`
+  if(candle.open<=0||candle.high<=0||candle.low<=0||candle.close<=0)return `Candle ${i+1} contains a non-positive price.`
+  if(candle.high<Math.max(candle.open,candle.close,candle.low)||candle.low>Math.min(candle.open,candle.close,candle.high))return `Candle ${i+1} has inconsistent OHLC values.`
+  if(previousEnd!==null&&candle.startEpoch<previousEnd)return `Candle ${i+1} overlaps or is out of chronological order.`
+  previousEnd=candle.endEpoch
+ }
+ return null
+}
 export function backtestCandleStrategy(input:(TimedCandle|null)[],rule:CandleRule,direction:'rise'|'fall',expiryCandles:number,stake:number,payoutRate:number,signalStartEpoch=0):BacktestResultOrError{
+ const candleError=validateBacktestCandles(input);if(candleError)return {error:candleError}
  if(!Number.isInteger(expiryCandles)||expiryCandles<1||expiryCandles>100)return {error:'Expiry must be a whole number of candles between 1 and 100.'}
  if(!Number.isFinite(stake)||stake<=0||stake>1000000)return {error:'Stake must be positive and no greater than 1,000,000 in the selected account currency.'}
  if(!Number.isFinite(payoutRate)||payoutRate<=0||payoutRate>10)return {error:'Net payout rate must be greater than 0 and no greater than 10. Use a broker-quoted rate.'}
