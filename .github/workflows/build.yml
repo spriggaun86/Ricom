@@ -14,11 +14,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Reproducible install from the lockfile. Falls back to `npm install` only until
-      # package-lock.json is committed (generate it with `npm install`).
+      # Record whether the lockfile was committed before npm install creates one.
+      - id: lockfile
+        run: if [ -f package-lock.json ]; then echo "committed=true" >> "$GITHUB_OUTPUT"; else echo "committed=false" >> "$GITHUB_OUTPUT"; fi
+      # Reproducible install from the lockfile. Falls back only until package-lock.json is committed.
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Preserve generated npm lockfile for repository commit
-        if: hashFiles('package-lock.json') == ''
+        if: steps.lockfile.outputs.committed == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: ricom-generated-package-lock
