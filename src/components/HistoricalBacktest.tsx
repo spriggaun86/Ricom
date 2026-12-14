@@ -40,6 +40,8 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     }
   }, [])
 
+  const clearReport = () => { setResult(null); setLiveQuote(null) }
+
   const run = () => {
     if (loading) return
     const request = buildDerivHistoryRequest(symbol, interval, lookback)
@@ -131,18 +133,18 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     <div className="panel-heading"><div><div className="panel-kicker">DERIV HISTORICAL DATA · RESEARCH ONLY</div><h2>Historical strategy backtest</h2></div><FlaskConical size={19}/></div>
     <p className="sequence-help">Fetch real timestamped OHLC candles for <strong>{marketName || symbol}</strong>, then replay your selected rule using next-candle entries. Missing time intervals are preserved as gaps.</p>
     <div className="two-fields">
-      <div className="field-group"><label>CANDLE INTERVAL</label><select className="rule-select" value={interval} onChange={event => setInterval(Number(event.target.value))}>{DERIV_CANDLE_GRANULARITIES.map(value => <option key={value} value={value}>{value < 3600 ? `${value / 60} minute${value === 60 ? '' : 's'}` : `${value / 3600} hour${value === 3600 ? '' : 's'}`}</option>)}</select></div>
-      <div className="field-group"><label>HISTORY DEPTH</label><select className="rule-select" value={lookback} onChange={event => setLookback(Number(event.target.value))}><option value={100}>100 candles</option><option value={250}>250 candles</option><option value={500}>500 candles</option><option value={1000}>1,000 candles</option></select></div>
+      <div className="field-group"><label>CANDLE INTERVAL</label><select className="rule-select" value={interval} onChange={event => { setInterval(Number(event.target.value)); clearReport() }} disabled={loading}>{DERIV_CANDLE_GRANULARITIES.map(value => <option key={value} value={value}>{value < 3600 ? `${value / 60} minute${value === 60 ? '' : 's'}` : `${value / 3600} hour${value === 3600 ? '' : 's'}`}</option>)}</select></div>
+      <div className="field-group"><label>HISTORY DEPTH</label><select className="rule-select" value={lookback} onChange={event => { setLookback(Number(event.target.value)); clearReport() }} disabled={loading}><option value={100}>100 candles</option><option value={250}>250 candles</option><option value={500}>500 candles</option><option value={1000}>1,000 candles</option></select></div>
     </div>
     <div className="two-fields">
-      <div className="field-group"><label>REFERENCE STAKE ({currency.toUpperCase()})</label><input type="number" min="0.01" max="1000000" step="0.01" value={stake} onChange={event => setStake(Number(event.target.value))}/></div>
-      <div className="field-group"><label>DERIV ACCOUNT CURRENCY</label><input type="text" maxLength={20} value={currency} onChange={event => setCurrency(event.target.value.toUpperCase())} placeholder="USD"/></div>
+      <div className="field-group"><label>REFERENCE STAKE ({currency.toUpperCase()})</label><input type="number" min="0.01" max="1000000" step="0.01" value={stake} onChange={event => { setStake(Number(event.target.value)); clearReport() }} disabled={loading}/></div>
+      <div className="field-group"><label>DERIV ACCOUNT CURRENCY</label><input type="text" maxLength={20} value={currency} onChange={event => { setCurrency(event.target.value.toUpperCase()); clearReport() }} disabled={loading} placeholder="USD"/></div>
     </div>
     <div className="two-fields">
-      <div className="field-group"><label>PAYOUT SOURCE</label><select className="rule-select" value={payoutSource} onChange={event => setPayoutSource(event.target.value as 'live' | 'manual')}><option value="live">Current Deriv quote</option><option value="manual">Manual net payout</option></select></div>
+      <div className="field-group"><label>PAYOUT SOURCE</label><select className="rule-select" value={payoutSource} onChange={event => { setPayoutSource(event.target.value as 'live' | 'manual'); clearReport() }} disabled={loading}><option value="live">Current Deriv quote</option><option value="manual">Manual net payout</option></select></div>
       {payoutSource === 'live'
         ? <div className="field-group"><label>QUOTE DURATION</label><div className="live-buffer">{interval * Math.max(1, Math.min(100, expiryCandles))} seconds · {direction === 'rise' ? 'CALL' : 'PUT'}</div></div>
-        : <div className="field-group"><label>MANUAL NET PAYOUT RATE</label><input type="number" min="0.01" max="10" step="0.01" value={payout} onChange={event => setPayout(Number(event.target.value))}/></div>}
+        : <div className="field-group"><label>MANUAL NET PAYOUT RATE</label><input type="number" min="0.01" max="10" step="0.01" value={payout} onChange={event => { setPayout(Number(event.target.value)); clearReport() }} disabled={loading}/></div>}
     </div>
     <div className="lab-rule-strip"><span className="lab-rule-icon"><Activity size={17}/></span><div><strong>{rule} · {direction.toUpperCase()}</strong><small>{expiryCandles} candle expiry · {symbol} · read-only public history</small></div></div>
     <div className="builder-actions"><button className="button button-primary" onClick={run} disabled={loading}><RefreshCw size={15}/>{loading ? 'Loading history…' : 'Fetch history & backtest'}</button><button className="button button-secondary" onClick={exportCsv} disabled={!result}><Download size={15}/> Export trades</button></div>
