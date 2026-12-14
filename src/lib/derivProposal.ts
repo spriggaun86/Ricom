@@ -43,7 +43,7 @@ export function buildDerivProposalRequest(
 }
 
 /** Parse a public Deriv proposal. The returned net rate is (total payout - stake price) / stake price. */
-export function parseDerivProposal(payload: unknown): DerivProposalQuote | { error: string } {
+export function parseDerivProposal(payload: unknown, currency = ''): DerivProposalQuote | { error: string } {
   if (!payload || typeof payload !== 'object') return { error: 'Deriv returned an invalid proposal response.' }
   const root = payload as Record<string, unknown>
   if (root.error && typeof root.error === 'object') {
@@ -60,14 +60,14 @@ export function parseDerivProposal(payload: unknown): DerivProposalQuote | { err
   const askPrice = Number(proposal.ask_price)
   const payout = Number(proposal.payout)
   const expiry = Number(proposal.date_expiry)
-  if (!Number.isFinite(askPrice) || askPrice <= 0 || !Number.isFinite(payout) || payout < askPrice) {
-    return { error: 'Deriv returned invalid stake or payout values.' }
+  if (!Number.isFinite(askPrice) || askPrice <= 0 || !Number.isFinite(payout) || payout <= askPrice) {
+    return { error: 'Deriv returned an invalid quote or no positive net payout.' }
   }
   return {
     askPrice,
     payout,
     netPayoutRate: (payout - askPrice) / askPrice,
-    currency: typeof proposal.currency === 'string' ? proposal.currency : '',
+    currency: currency.toUpperCase(),
     expiryEpoch: Number.isInteger(expiry) && expiry > 0 ? expiry : null,
   }
 }
