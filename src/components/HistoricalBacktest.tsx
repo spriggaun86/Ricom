@@ -22,7 +22,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
   const [payoutSource, setPayoutSource] = useState<'live' | 'manual'>('live')
   const [currency, setCurrency] = useState('USD')
   const [resultCurrency, setResultCurrency] = useState('USD')
-  const [liveQuote, setLiveQuote] = useState<{ askPrice: number; payout: number; netPayoutRate: number; expiryEpoch: number | null } | null>(null)
+  const [liveQuote, setLiveQuote] = useState<{ askPrice: number; payout: number; netPayoutRate: number; currency: string; expiryEpoch: number | null } | null>(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('Load actual historical Deriv candles to run a payout-aware research test.')
   const [result, setResult] = useState<BacktestValidationResult | null>(null)
