@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { encryptDerivToken, safeDerivAccounts } from "../_shared/derivVault.ts";
 
 const TOKEN_ENDPOINT = "https://auth.deriv.com/oauth2/token";
 const ACCOUNTS_ENDPOINT = "https://api.derivws.com/trading/v1/options/accounts";
@@ -22,7 +23,11 @@ const json = (body: unknown, headers: HeadersInit, status = 200) =>
   new Response(JSON.stringify(body), { status, headers });
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
-import { encryptDerivToken, safeDerivAccounts } from "../_shared/derivVault.ts";
+const decodeBase64 = (value: string) => {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+};
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
