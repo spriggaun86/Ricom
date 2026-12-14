@@ -33,3 +33,8 @@ export function safeDerivAccounts(payload: unknown): Record<string, unknown>[] {
     return [{ account_id: id, loginid, currency, account_type: accountType, balance }];
   });
 }
+
+export async function hashDerivOAuthState(state: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(state));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
