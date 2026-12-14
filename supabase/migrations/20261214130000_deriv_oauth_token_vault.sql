@@ -53,3 +53,14 @@ end;
 $$;
 revoke all on function public.consume_deriv_oauth_exchange_limit(uuid) from public, anon, authenticated;
 grant execute on function public.consume_deriv_oauth_exchange_limit(uuid) to service_role;
+
+-- One active, expiring OAuth attempt per Ricom user. Store only a hash of the CSRF state.
+create table if not exists public.deriv_oauth_pending (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  state_hash text not null check (state_hash ~ '^[a-f0-9]{64}$'),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+alter table public.deriv_oauth_pending enable row level security;
+revoke all on table public.deriv_oauth_pending from public, anon, authenticated;
+grant all on table public.deriv_oauth_pending to service_role;
