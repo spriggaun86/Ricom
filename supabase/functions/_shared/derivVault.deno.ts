@@ -1,8 +1,11 @@
 import { assert, assertEquals, assertNotEquals, assertRejects } from "jsr:@std/assert@1";
 import { encryptDerivToken, safeDerivAccounts } from "./derivVault.ts";
 
-function fromBase64(value: string): Uint8Array {
-  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+function fromBase64(value: string): ArrayBuffer {
+  const bytes = Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
 }
 
 Deno.test("Deriv access tokens are encrypted with fresh IVs", async () => {
