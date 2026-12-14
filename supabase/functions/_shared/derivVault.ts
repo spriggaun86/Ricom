@@ -1,0 +1,33 @@
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+
+export async function encryptDerivToken(token: string, userId: string, rawKey: Uint8Array) {
+  const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = new TextEncoder().encode("ricom:deriv-token:v1:" + userId);
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData, tagLength: 128 },
+    key,
+    new TextEncoder().encode(token),
+  );
+  return { ciphertext: base64(new Uint8Array(encrypted)), iv: base64(iv) };
+}
+
+export function safeDerivAccounts(payload: unknown): Record<string, unknown>[] {
+  if (!isRecord(payload)) return [];
+  const root = isRecord(payload.data) ? payload.data : payload;
+  const rows = Array.isArray(root.accounts) ? root.accounts : Array.isArray(payload.data) ? payload.data : [];
+  return rows.slice(0, 30).flatMap((row) => {
+    if (!isRecord(row)) return [];
+    const id = typeof row.account_id === "string" ? row.account_id
+      : typeof row.id === "string" ? row.id : null;
+    if (!id || id.length > 128) return [];
+    const loginid = typeof row.loginid === "string" ? row.loginid.slice(0, 64) : null;
+    const currency = typeof row.currency === "string" ? row.currency.slice(0, 12) : null;
+    const accountType = typeof row.account_type === "string" ? row.account_type.slice(0, 32) : null;
+    const balance = typeof row.balance === "number" && Number.isFinite(row.balance) ? row.balance : null;
+    return [{ account_id: id, loginid, currency, account_type: accountType, balance }];
+  });
+}
