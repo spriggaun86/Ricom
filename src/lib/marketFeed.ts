@@ -22,3 +22,39 @@ export function isQuoteFresh(lastLiveAt: number | null, now: number, staleAfterM
   const age = now - lastLiveAt
   return age >= 0 && age <= staleAfterMs
 }
+
+// ---------------------------------------------------------------------------------------------
+// Tick buffer: ordering, duplicates and history/live merging
+// ---------------------------------------------------------------------------------------------
+
+export const MAX_TICKS = 180
+
+// A tick advances the buffer only if it is newer than the last one. The same epoch with a different
+// quote is kept (feeds can quote more than once per second); an exact repeat or an older tick is rejected.
+function advances(last: Tick | undefined, tick: Tick): boolean {
+  return !last || tick.epoch > last.epoch || (tick.epoch === last.epoch && tick.quote !== last.quote)
+}
+
+// Returns the SAME array when the tick is rejected (duplicate or out of order), so callers can tell
+// whether the feed actually moved forward and React can skip the update.
+export function appendTick(ticks: readonly Tick[], tick: Tick, max = MAX_TICKS): Tick[] {
+  if (!advances(ticks[ticks.length - 1], tick)) return ticks as Tick[]
+  const next = [...ticks, tick]
+  return next.length > max ? next.slice(next.length - max) : next
+}
+
+// Drops out-of-order ticks and exact repeats from a batch (for example a history response).
+export function normalizeTicks(list: readonly Tick[], max = MAX_TICKS): Tick[] {
+  const out: Tick[] = []
+  for (const tick of list) if (advances(out[out.length - 1], tick)) out.push(tick)
+  return out.length > max ? out.slice(out.length - max) : out
+}
+
+// Combines a history response with ticks already received live. The history replaces older buffered
+// data, so a reconnect after a long outage never joins old ticks to new ones across the gap, and a
+// history reply that arrives late can never push the latest quote back to an older tick.
+export function mergeHistory(history: readonly Tick[], live: readonly Tick[], max = MAX_TICKS): Tick[] {
+  const base = normalizeTicks(history, Number.POSITIVE_INFINITY)
+  const lastEpoch = base.length ? base[base.length - 1].epoch : Number.NEGATIVE_INFINITY
+  return normalizeTicks([...base, ...live.filter(tick => tick.epoch > lastEpoch)], max)
+}
