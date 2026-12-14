@@ -12,7 +12,9 @@ Deno.test("Deriv access tokens are encrypted with fresh IVs", async () => {
   assertNotEquals(first.iv, second.iv);
   assertNotEquals(first.ciphertext, "sample-secret-token");
 
-  const imported = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["decrypt"]);
+  const keyBuffer = new ArrayBuffer(key.byteLength);
+  new Uint8Array(keyBuffer).set(key);
+  const imported = await crypto.subtle.importKey("raw", keyBuffer, "AES-GCM", false, ["decrypt"]);
   const plaintext = await crypto.subtle.decrypt(
     {
       name: "AES-GCM",
