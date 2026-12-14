@@ -58,7 +58,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     const completeBacktest = (candles: (TimedCandle | null)[], netPayoutRate: number, payoutDescription: string) => {
       const test = backtestCandleStrategyWithValidation(candles, rule, direction, Math.max(1, Math.min(100, expiryCandles)), stake, netPayoutRate)
       if ('error' in test) { finish(test.error); return }
-      setResult(test)
+      if (mountedRef.current) setResult(test)
       finish(`Completed validation: ${test.training.trades.length} training trades and ${test.outOfSample.trades.length} held-out trades from ${candles.filter(Boolean).length} valid candles using ${payoutDescription}.`)
     }
     const finish = (nextMessage: string) => {
@@ -87,7 +87,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
         if ('error' in candles) { finish(candles.error); return }
         historyCandles = candles
         if (payoutSource === 'live' && proposalRequest && !('error' in proposalRequest)) {
-          setMessage('Historical candles received. Requesting a current Deriv contract quote…')
+          if (mountedRef.current) setMessage('Historical candles received. Requesting a current Deriv contract quote…')
           socket.send(JSON.stringify(proposalRequest))
           return
         }
@@ -97,7 +97,7 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
       if (root.msg_type === 'proposal' && historyCandles) {
         const quote = parseDerivProposal(payload)
         if ('error' in quote) { finish(quote.error); return }
-        setLiveQuote(quote)
+        if (mountedRef.current) setLiveQuote(quote)
         completeBacktest(historyCandles, quote.netPayoutRate, `current Deriv quote: ${formatMoney(quote.askPrice, currency)} stake / ${formatMoney(quote.payout, currency)} total payout`)
         return
       }
@@ -135,18 +135,19 @@ export default function HistoricalBacktest({ symbol, marketName, rule, direction
     </div>
     <div className="two-fields">
       <div className="field-group"><label>REFERENCE STAKE ({currency.toUpperCase()})</label><input type="number" min="0.01" max="1000000" step="0.01" value={stake} onChange={event => setStake(Number(event.target.value))}/></div>
-      <div className="field-group"><label>PAYOUT SOURCE</label><select className="rule-select" value={payoutSource} onChange={event => setPayoutSource(event.target.value as 'live' | 'manual')}><option value="live">Current Deriv quote</option><option value="manual">Manual net payout</option></select></div>
+      <div className="field-group"><label>DERIV ACCOUNT CURRENCY</label><input type="text" maxLength={20} value={currency} onChange={event => setCurrency(event.target.value.toUpperCase())} placeholder="USD"/></div>
     </div>
     <div className="two-fields">
+      <div className="field-group"><label>PAYOUT SOURCE</label><select className="rule-select" value={payoutSource} onChange={event => setPayoutSource(event.target.value as 'live' | 'manual')}><option value="live">Current Deriv quote</option><option value="manual">Manual net payout</option></select></div>
       {payoutSource === 'live'
-        ? <div className="field-group"><label>DERIV ACCOUNT CURRENCY</label><input type="text" maxLength={20} value={currency} onChange={event => setCurrency(event.target.value.toUpperCase())} placeholder="USD"/></div>
+        ? <div className="field-group"><label>QUOTE DURATION</label><div className="live-buffer">{interval * Math.max(1, Math.min(100, expiryCandles))} seconds · {direction === 'rise' ? 'CALL' : 'PUT'}</div></div>
         : <div className="field-group"><label>MANUAL NET PAYOUT RATE</label><input type="number" min="0.01" max="10" step="0.01" value={payout} onChange={event => setPayout(Number(event.target.value))}/></div>}
-      <div className="field-group"><label>QUOTE DURATION</label><div className="live-buffer">{interval * Math.max(1, Math.min(100, expiryCandles))} seconds · {direction === 'rise' ? 'CALL' : 'PUT'}</div></div>
     </div>
     <div className="lab-rule-strip"><span className="lab-rule-icon"><Activity size={17}/></span><div><strong>{rule} · {direction.toUpperCase()}</strong><small>{expiryCandles} candle expiry · {symbol} · read-only public history</small></div></div>
     <div className="builder-actions"><button className="button button-primary" onClick={run} disabled={loading}><RefreshCw size={15}/>{loading ? 'Loading history…' : 'Fetch history & backtest'}</button><button className="button button-secondary" onClick={exportCsv} disabled={!result}><Download size={15}/> Export trades</button></div>
     {result && <>
       <div className="report-indicator"><span>Chronological validation split</span><strong>{result.trainingCandles} training candles · {result.outOfSampleCandles} held-out candles · split {new Date(result.splitEpoch * 1000).toLocaleString()}</strong></div>
+      {liveQuote && payoutSource === 'live' && <div className="report-indicator"><span>Current Deriv quote snapshot · {currency}</span><strong>Stake {formatMoney(liveQuote.askPrice, currency)} · Total payout {formatMoney(liveQuote.payout, currency)} · Net return {((liveQuote.netPayoutRate) * 100).toFixed(1)}%</strong></div>}
       <div className="panel-kicker">IN-SAMPLE · TRAINING PERIOD</div>
       <div className="report-metrics historical-metrics">
         <div><small>WIN RATE</small><strong>{result.training.winRate.toFixed(1)}%</strong><span>{result.training.wins} wins · {result.training.losses} losses · {result.training.ties} ties</span></div>
