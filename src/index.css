@@ -292,3 +292,22 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .fatal-card .button{justify-self:center}
 
 .payment-status{margin-left:auto;align-self:center;font:8px 'DM Mono';letter-spacing:.5px;color:#d8a879;border:1px solid #5a3c28;background:#30251b;border-radius:5px;padding:5px 7px;white-space:nowrap}.payment-method{min-width:0}.payment-method small{line-height:1.5}
+
+/* Authenticated Deriv account connection */
+.deriv-connection-panel{display:grid;gap:14px}
+.deriv-connect-notice,.deriv-connected-banner{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid #60452e;border-radius:8px;background:#241a13;color:#e4b17e;font-size:10px;line-height:1.6}
+.deriv-connected-banner{border-color:#31583e;background:#14231a;color:#91d0a5}
+.deriv-account-list{display:grid;gap:8px}
+.deriv-account-card{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#17120f;min-width:0}
+.deriv-account-icon{width:34px;height:34px;flex:0 0 34px;border-radius:8px;background:#33251a;color:#efb47d;display:grid;place-items:center}
+.deriv-account-info{display:grid;gap:4px;min-width:0;flex:1}
+.deriv-account-info strong{font-size:11px;overflow-wrap:anywhere}
+.deriv-account-info small,.deriv-account-balance small{font-size:8px;color:var(--muted)}
+.deriv-account-balance{display:grid;gap:4px;text-align:right}
+.deriv-account-balance strong{font:11px 'DM Mono';color:#f3e5d5}
+.deriv-connect-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.deriv-provider-link{margin-left:auto}
+.deriv-connect-message{font-size:9px}
+.deriv-safety-note{display:flex;align-items:flex-start;gap:8px;color:#a9947d;font-size:8px;line-height:1.65}
+.deriv-safety-note svg{flex:0 0 15px;color:#8fc5a1}
+@media(max-width:620px){.deriv-account-card{align-items:flex-start;flex-wrap:wrap}.deriv-account-balance{width:100%;padding-left:45px;text-align:left}.deriv-connect-actions{align-items:stretch}.deriv-connect-actions .button{flex:1}.deriv-provider-link{margin-left:0}}
