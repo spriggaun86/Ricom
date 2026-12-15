@@ -69,6 +69,7 @@ const ruleMeta: Record<CandleRule,{label:string;description:string}> = {
 }
 const GUEST_TEST_LIMIT = 50
 const MAX_TEST_OBSERVATIONS = 5000
+const RESEND_COOLDOWN_MS = 60_000
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const clampNum = (value: unknown, fallback: number, low: number, high: number) => isNum(value) ? Math.min(high, Math.max(low, value)) : fallback
 // Guest data comes back from sessionStorage, so it is validated before it is trusted.
@@ -109,6 +110,8 @@ export default function App() {
   const [authMessage, setAuthMessage] = useState('')
   const [awaitingEmailOtp, setAwaitingEmailOtp] = useState(false)
   const [emailOtp, setEmailOtp] = useState('')
+  const [resendUntil, setResendUntil] = useState(0)
+  const [resendNow, setResendNow] = useState(() => Date.now())
   const authDialogRef = useRef<HTMLDivElement>(null)
   const [activeTab, setActiveTab] = useState('Overview')
   const [strategy, setStrategy] = useState<Strategy>(starter)
@@ -188,6 +191,15 @@ export default function App() {
       void client.rpc('ricom_presence_offline')
     }
   }, [session?.user?.id])
+
+  useEffect(() => {
+    if (resendUntil <= Date.now()) return
+    const timer = window.setInterval(() => {
+      setResendNow(Date.now())
+      if (Date.now() >= resendUntil) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendUntil])
 
   useEffect(() => {
     if (!session || !awaitingEmailOtp) return
@@ -486,9 +498,19 @@ export default function App() {
         setAuthMessage('Signed in successfully.')
         return
       }
+      // With email-enumeration protection on, Supabase answers 200 for an address that is already registered
+      // but sends nothing and returns a user with no identities. Do not claim a code was sent in that case.
+      if (result.data.user && Array.isArray(result.data.user.identities) && result.data.user.identities.length === 0) {
+        setAuthMode('signin')
+        setPassword('')
+        setAuthMessage('An account with this email already exists. Sign in instead, or use "Forgot password" to reset it.')
+        return
+      }
       setAwaitingEmailOtp(true)
       setPassword('')
-      setAuthMessage('We sent a six-digit confirmation code to your email. Enter it here to activate your account.')
+      setResendUntil(Date.now() + RESEND_COOLDOWN_MS)
+      setResendNow(Date.now())
+      setAuthMessage(`We sent a six-digit confirmation code to ${email.trim()}. It can take a minute. Check your spam folder if it does not arrive.`)
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : 'Authentication failed. Please try again.')
     } finally {
@@ -497,12 +519,15 @@ export default function App() {
   }
   const resendCode = async () => {
     if (!supabase || !email.trim() || authBusy) { setAuthMessage('Enter your email address first.'); return }
+    if (Date.now() < resendUntil) return
     setAuthBusy(true)
     setAuthMessage('')
     try {
       const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() })
       if (error) throw error
-      setAuthMessage('A new confirmation code has been sent. Check your inbox and spam folder.')
+      setResendUntil(Date.now() + RESEND_COOLDOWN_MS)
+      setResendNow(Date.now())
+      setAuthMessage('If this address has a pending signup, a new code is on its way. Check your inbox and spam folder.')
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : 'Could not resend the code. Please wait and try again.')
     } finally {
@@ -744,7 +769,7 @@ export default function App() {
           {authView === 'signin' && <div className="auth-switch"><button type="button" onClick={() => { setAuthMode('reset'); setAuthMessage('') }}>Forgot your password?</button></div>}
           {(authView === 'signin' || authView === 'signup') && <div className="auth-switch">{authMode === 'signup' ? 'Already have an account?' : 'New to Ricom?'} <button type="button" onClick={() => { setAuthMode(authMode === 'signup' ? 'signin' : 'signup'); setAuthMessage('') }}>{authMode === 'signup' ? 'Sign in' : 'Create account'}</button></div>}
           {authView === 'reset' && <div className="auth-switch"><button type="button" onClick={() => { setAuthMode('signin'); setAuthMessage('') }}>Back to sign in</button></div>}
-          {authView === 'otp' && <div className="auth-switch"><button type="button" onClick={() => void resendCode()} disabled={authBusy}>Resend code</button> · <button type="button" onClick={() => { setAwaitingEmailOtp(false); setEmailOtp(''); setAuthMessage('') }}>Back to sign in</button></div>}
+          {authView === 'otp' && <div className="auth-switch"><button type="button" onClick={() => void resendCode()} disabled={authBusy || resendNow < resendUntil}>{resendNow < resendUntil ? `Resend code in ${Math.ceil((resendUntil - resendNow) / 1000)}s` : 'Resend code'}</button> · <button type="button" onClick={() => { setAwaitingEmailOtp(false); setEmailOtp(''); setAuthMessage('') }}>Back to sign in</button></div>}
           <small className="auth-note">Account access syncs your strategy settings and plan status.</small>
         </div>
       </div>}
