@@ -89,6 +89,6 @@ await browser.close()
 server.close()
 fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY || '/dev/null', '```\n' + out.join('\n') + '\n```\n')
 // Emit as annotations so results are readable through the checks API.
-for (const l of out) console.log(`::notice title=browser-check::${l.replace(/[\r\n%]/g, ' ')}`)
-console.log(`::notice title=browser-check::RESULT ${failed ? 'FAILED' : 'PASSED'}`)
+const body = [...out, `RESULT ${failed ? 'FAILED' : 'PASSED'}`].join('\n').replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')
+console.log(`::notice title=browser-check::${body}`)
 process.exit(0)
