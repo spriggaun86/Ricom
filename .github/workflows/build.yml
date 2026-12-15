@@ -28,9 +28,8 @@ jobs:
         run: deno test --node-modules-dir=auto supabase/functions/_shared/derivVault.deno.ts
       - name: Build production app
         run: npm run build
-      - name: Upload build output for browser verification
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist
-          retention-days: 1
+      - name: Headless browser check (throwaway)
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node scripts/browser-check.mjs
