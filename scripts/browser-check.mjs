@@ -63,6 +63,21 @@ for (const [name, opts] of [['desktop', { viewport: { width: 1366, height: 800 }
   if (info.csp.length) fail(`${name}: CSP violations`)
   if (info.overflowX > 1) fail(`${name}: horizontal overflow ${info.overflowX}px`)
 
+  // Visit every nav tab
+  for (const tab of ['Overview', 'Strategy builder', 'Simulation lab', 'Paper trading', 'Trade history', 'Plans & billing', 'Settings']) {
+    if (name === 'mobile') await page.locator('.mobile-menu').click().catch(() => {})
+    const nav = page.locator('.sidebar button', { hasText: tab }).first()
+    if (!(await nav.count())) { fail(`${name}: nav tab "${tab}" missing`); continue }
+    await nav.click({ timeout: 5000 }).catch(e => fail(`${name}: cannot click tab ${tab}: ${String(e).slice(0, 80)}`))
+    await page.waitForTimeout(1200)
+    const t = await page.evaluate(() => ({ ox: document.documentElement.scrollWidth - document.documentElement.clientWidth, len: (document.querySelector('main')?.innerText || document.body.innerText).length, csp: window.__csp.length }))
+    log(`[${name}] tab ${tab}: overflowX=${t.ox}px textLen=${t.len} csp=${t.csp}`)
+    if (t.ox > 1) fail(`${name}: tab ${tab} overflows horizontally by ${t.ox}px`)
+    if (t.len < 50) fail(`${name}: tab ${tab} looks empty`)
+  }
+  log(`[${name}] problems after tab tour: ${problems.length ? problems.join(' || ') : 'none'}`)
+  if (problems.length) fail(`${name}: console/network problems during tab tour`)
+  if (name === 'mobile') await page.locator('.mobile-menu').click().catch(() => {})
   // Sign-in dialog
   const trigger = page.locator('button[title="Sign in"], button:has-text("Sign in")').first()
   if (await trigger.count()) {
