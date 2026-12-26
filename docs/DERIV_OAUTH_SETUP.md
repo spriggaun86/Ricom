@@ -6,7 +6,7 @@ This is the server-side foundation for connecting a signed-in Ricom user to Deri
 
 1. Register Ricom as an OAuth 2.0 application in Deriv.
 2. Set the registered HTTPS redirect URI to the exact Ricom callback route. The same URI must be configured in the frontend and in Supabase.
-3. Select only the OAuth scopes required for the features being enabled. Ricom's current account-linking screen requests `account_manage` only. The `trade` scope is deliberately withheld until a separate, reviewed demo execution workflow is ready. Do not request payment scope for this connection.
+3. Select only the OAuth scopes required for the features being enabled. The account-linking screen requests `account_manage` and `trade` for demo trading (see Demo trading below). `trade` also covers real accounts; only the server code limits Ricom to demo. Do not request payment scope for this connection.
 4. Record the Deriv client ID. Do not put a client secret or token in frontend code.
 
 Deriv's current OAuth guide documents the authorization-code + PKCE exchange with `client_id`, `code`, `code_verifier`, and `redirect_uri` in the form body. It does not document a client-secret parameter for this flow. Re-check Deriv's official OAuth guide if its registration flow changes.
@@ -57,10 +57,13 @@ Do not add the encryption key or service-role key to Cloudflare frontend variabl
 - The access token is encrypted with AES-256-GCM, a fresh 96-bit IV, and user-bound additional authenticated data before storage.
 - The vault table has RLS enabled, no user-facing policies, and no table privileges for `anon` or `authenticated`. Only `service_role` can access it.
 - Provider errors and credentials are not logged. Responses use `Cache-Control: no-store`.
-- The initial token does not request `trade`. Deriv requires `trade` for the Options account-list endpoint and authenticated WebSocket OTP; those calls are intentionally not made until demo execution controls are approved.
 - Deriv does not issue refresh tokens. On expiry or a 401, the user must authorize again.
-- This does not place orders, subscribe to open contracts, close deals, reconcile transactions, or enable live trading. The current UI's “AUTHORIZED” status means the OAuth token was securely stored; it does not mean an authenticated trading session exists.
 
-## Not yet complete
+## Demo trading
 
-Production activation still requires the migration, secrets, Edge Function deployment, Cloudflare build variables, and a real hosted OAuth smoke test. Token retrieval/decryption for authenticated broker API calls, account selection, provider token revocation/disconnect, token-expiry UX, fresh WebSocket OTP acquisition, demo-only order lifecycle, server-side risk checks, and deal reconciliation are separate work. Do not enable real-money trading.
+1. Apply `20261214130000_deriv_oauth_token_vault.sql`, then `20261227000000_deriv_demo_orders.sql` (reconcile migration history first).
+2. Deploy `deriv-oauth-start`, `deriv-oauth-exchange`, `deriv-oauth-status` and `deriv-demo-trade`.
+3. Set the secret `RICOM_DEMO_TRADING_ENABLED=true`. Any other value blocks new orders.
+4. Reconnect Deriv so the token carries the `trade` scope, then test with a small stake.
+
+Limits: demo account only, stake 0.35 to 10, daily losses 25, 20 orders a day, stop after 3 losses in a row, one open order, per-user emergency stop. The bot runs only while the screen is open. An unconfirmed order blocks new ones for an hour and is then counted as a loss. Real-money trading is not implemented.

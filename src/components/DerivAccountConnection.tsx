@@ -128,7 +128,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       const authorizationUrl = await beginDerivOAuth({
         clientId,
         redirectUri,
-        scopes: ['account_manage'],
+        scopes: ['account_manage', 'trade'],
       })
       const state = new URL(authorizationUrl).searchParams.get('state')
       if (!state) throw new Error('Ricom could not create a secure Deriv authorization state.')
@@ -154,8 +154,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       <p className="billing-footnote">Authorize Ricom through Deriv. Your access token is exchanged and encrypted on the server; it is never stored in browser storage or returned to this page.</p>
       {!userId && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Sign in to Ricom to connect a Deriv account.</div>}
       {userId && !configured && <div className="deriv-connect-notice"><Activity size={17}/> OAuth setup is pending. The Deriv client ID and exact registered HTTPS callback URL have not been added to the frontend environment.</div>}
-      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Trading permission has not been requested.</span></div>}
-      {status.connected && status.accountListingEnabled === false && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Account listing and authenticated WebSocket access stay off until Ricom's demo execution controls are approved. No trading permission has been requested.</div>}
+      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Ricom only trades on your demo account.</span></div>}
+      {status.connected && status.accountListingEnabled === false && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Reconnect Deriv to grant the permission that demo trading needs.</div>}
       {!!status.accounts?.length && <div className="deriv-account-list">
         {status.accounts.map(account => <div className="deriv-account-card" key={account.account_id}>
           <div className="deriv-account-icon"><Wallet size={18}/></div>
@@ -175,7 +175,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         <a className="text-action deriv-provider-link" href="https://deriv.com" target="_blank" rel="noreferrer">Deriv <ExternalLink size={13}/></a>
       </div>
       {message && <div className="run-message deriv-connect-message" role="status" aria-live="polite"><span className="message-dot"/>{message}</div>}
-      <div className="deriv-safety-note"><ShieldCheck size={15}/><span>Account linking only. Ricom does not place orders, close contracts or enable real-money trading. Demo execution and server-side risk checks remain separate release gates.</span></div>
+      <div className="deriv-safety-note"><ShieldCheck size={15}/><span>Deriv’s trade permission also covers real accounts. Ricom’s server only selects demo accounts and refuses any other connection.</span></div>
     </section>
   )
 }
