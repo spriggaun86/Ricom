@@ -14,6 +14,7 @@ import AdminConsole from './components/AdminConsole'
 import CandleChart from './components/CandleChart'
 import HistoricalBacktest from './components/HistoricalBacktest'
 import PaperTradingDesk from './components/PaperTradingDesk'
+import DemoTradingDesk from './components/DemoTradingDesk'
 import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 import DerivAccountConnection from './components/DerivAccountConnection'
 
@@ -664,7 +665,7 @@ export default function App() {
           </section>}
           {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''}`}>
             <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} onFreshnessChange={setQuoteFresh} />
-            {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={quoteFresh && marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
+            {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={quoteFresh && marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /><DemoTradingDesk userId={session?.user?.id || null} symbol={selectedMarket.symbol} ticks={quoteFresh ? marketTicks : []} /></>}
             {activeTab === 'Simulation lab' && <CandleChart prices={runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)} />}
             {activeTab === 'Simulation lab' && <HistoricalBacktest symbol={selectedMarket.symbol} marketName={selectedMarket.name} rule={strategy.ruleType} direction={strategy.direction} expiryCandles={strategy.duration} />}
             {(activeTab === 'Overview' || activeTab === 'Strategy builder') && <section className="panel builder-panel"><div className="panel-heading"><div><div className="panel-kicker">RULE CONFIGURATION</div><h2>Strategy builder</h2></div><div className="builder-icon"><SlidersHorizontal size={17}/></div></div>

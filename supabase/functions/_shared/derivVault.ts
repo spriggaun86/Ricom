@@ -38,3 +38,15 @@ export async function hashDerivOAuthState(state: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(state));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+export async function decryptDerivToken(ciphertext: string, iv: string, userId: string, rawKey: Uint8Array) {
+  const bytes = (value: string) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", new Uint8Array(rawKey), "AES-GCM", false, ["decrypt"]);
+  const additionalData = new TextEncoder().encode("ricom:deriv-token:v1:" + userId);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes(iv), additionalData, tagLength: 128 },
+    key,
+    bytes(ciphertext),
+  );
+  return new TextDecoder().decode(plain);
+}
