@@ -162,6 +162,16 @@ export default function DerivTradingDesk() {
         {status && <small className="field-hint">Maximum stake {status.maxStake} · Daily loss limit {status.maxDailyLoss}</small>}
       </section>
       <section className="panel payment-panel">
+        <div className="panel-heading"><div><div className="panel-kicker">CONTRACT PERFORMANCE</div><h2>Execution summary</h2></div><span className="billing-status">LAST 20 CONTRACTS</span></div>
+        <div className="report-metrics">
+          <div><small>CONTRACTS RUN</small><strong>{status?.trades.filter(t => ['open', 'settled', 'pending', 'unknown'].includes(t.status)).length ?? 0}</strong><span>Confirmed or unresolved buys</span></div>
+          <div><small>CONTRACTS WON</small><strong className="positive-text">{status?.trades.filter(t => t.status === 'settled' && (t.profit ?? 0) > 0).length ?? 0}</strong><span>Settled with net profit</span></div>
+          <div><small>CONTRACTS LOST</small><strong className="negative-text">{status?.trades.filter(t => t.status === 'settled' && (t.profit ?? 0) <= 0).length ?? 0}</strong><span>Settled at break-even or loss</span></div>
+          <div><small>PENDING / UNKNOWN</small><strong>{status?.trades.filter(t => ['open', 'pending', 'unknown'].includes(t.status)).length ?? 0}</strong><span>Not yet counted as won or lost</span></div>
+        </div>
+        <p className="billing-footnote">Counts cover the latest 20 recorded contracts returned by Ricom. Only Deriv-confirmed purchases count as runs; only settled contracts count as wins or losses. This is not a lifetime account statement.</p>
+      </section>
+      <section className="panel payment-panel">
         <div className="panel-heading"><div><div className="panel-kicker">HISTORY</div><h2>Your trades</h2></div></div>
         {status?.trades.length ? status.trades.map((t) => <div className="settings-row" key={t.id}>
           <span>{t.mode === 'real' ? 'LIVE' : 'Demo'} · {t.symbol} · {t.contract_type === 'CALL' ? 'Rise' : 'Fall'} · {t.stake}</span>
