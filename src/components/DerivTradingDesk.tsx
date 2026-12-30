@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import MarketTimeline from './MarketTimeline'
 
 type Account = { id: string; mode: 'demo' | 'real'; currency: string; balance: number }
 type Trade = { id: string; mode: string; symbol: string; contract_type: string; stake: number; status: string; profit: number | null; note: string | null }
-type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number }
+type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; problem?: string }
+type Order = { accountId: string; symbol: string; stake: number; duration: number; durationUnit: 't' | 'm' }
+// A quote carries the exact order it priced, so "Buy" can never send something different.
+type Quote = { order: Order; marketName: string; live: boolean; contractType: 'CALL' | 'PUT'; payout: number; price: number; currency: string; requestId: string }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Supabase is not configured.')
@@ -18,14 +22,15 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export default function DerivTradingDesk() {
   const [status, setStatus] = useState<Status | null>(null)
   const [accountId, setAccountId] = useState('')
-  const [symbol, setSymbol] = useState('1HZ100V')
+  const [market, setMarket] = useState({ symbol: '1HZ100V', name: 'Volatility 100 (1s) Index' })
   const [stake, setStake] = useState('1')
   const [duration, setDuration] = useState('5')
   const [unit, setUnit] = useState<'t' | 'm'>('t')
-  const [quote, setQuote] = useState<{ payout: number; price: number; currency: string; contractType: 'CALL' | 'PUT'; requestId: string } | null>(null)
+  const [quote, setQuote] = useState<Quote | null>(null)
   const [confirm, setConfirm] = useState('')
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
+  const later = useRef<number | undefined>(undefined)
 
   const refresh = useCallback(async () => {
     const next = await call<Status>({ action: 'status' })
@@ -33,12 +38,23 @@ export default function DerivTradingDesk() {
     // Demo is always the default selection.
     setAccountId((current) => current || next.accounts.find((a) => a.mode === 'demo')?.id || '')
   }, [])
-  useEffect(() => { refresh().catch((e: Error) => setMessage(e.message)) }, [refresh])
+  useEffect(() => {
+    refresh().catch((e: Error) => setMessage(e.message)).finally(() => setBusy(false))
+    return () => window.clearTimeout(later.current)
+  }, [refresh])
+
+  const changed = useCallback(() => { setQuote(null); setConfirm('') }, [])
+  const pickMarket = useCallback((next: { symbol: string; name: string }) => { setMarket(next); changed() }, [changed])
 
   const account = status?.accounts.find((a) => a.id === accountId)
   const live = account?.mode === 'real'
-  const order = { accountId, symbol: symbol.trim(), stake: Number(stake), duration: Number(duration), durationUnit: unit }
-  const changed = () => { setQuote(null); setConfirm('') }
+  const blocked = !status ? ''
+    : !status.tradingOn ? 'Trading is switched off. In Supabase, set the DERIV_TRADING_ENABLED secret to true.'
+    : live && !status.liveOn ? 'Live is switched off. In Supabase, set the DERIV_LIVE_ENABLED secret to true.'
+    : ''
+  const connected = Boolean(status && !status.problem && status.accounts.length)
+  const badge = !connected ? (busy && !status ? 'CONNECTING' : 'NOT CONNECTED') : blocked ? 'OFF' : live ? 'LIVE · REAL MONEY' : 'DEMO'
+  const ready = Boolean(account) && !blocked && !busy
 
   const run = async (task: () => Promise<void>) => {
     setBusy(true); setMessage('')
@@ -46,39 +62,76 @@ export default function DerivTradingDesk() {
   }
   const getQuote = (contractType: 'CALL' | 'PUT') => run(async () => {
     changed()
+    const order: Order = { accountId, symbol: market.symbol, stake: Number(stake), duration: Number(duration), durationUnit: unit }
     const next = await call<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType })
-    setQuote({ ...next, contractType, requestId: crypto.randomUUID() })
+    setQuote({ ...next, order, marketName: market.name, live, contractType, requestId: crypto.randomUUID() })
   })
   const buy = () => run(async () => {
     if (!quote) return
     const sent = quote
+    const typed = confirm
     changed() // one attempt per quote
-    await call({ action: 'buy', ...order, contractType: sent.contractType, requestId: sent.requestId, minPayout: sent.payout * 0.98, confirm })
-    setMessage('Trade placed.')
-    await refresh()
+    try {
+      await call({ action: 'buy', ...sent.order, contractType: sent.contractType, requestId: sent.requestId, minPayout: sent.payout * 0.98, confirm: typed })
+      setMessage('Trade placed.')
+      later.current = window.setTimeout(() => { refresh().catch(() => {}) }, 20000)
+    } finally {
+      await refresh().catch(() => {})
+    }
   })
 
   return (
-    <section className="panel payment-panel">
-      <div className="panel-heading"><div><div className="panel-kicker">{live ? 'LIVE · REAL MONEY' : 'DEMO'}</div><h2>Deriv trading</h2></div></div>
-      {status && <p className="billing-footnote">Trading {status.tradingOn ? 'on' : 'off'} · Live {status.liveOn ? 'on' : 'off'} · Max stake {status.maxStake} · Daily loss limit {status.maxDailyLoss}</p>}
-      <p><select value={accountId} onChange={(e) => { setAccountId(e.target.value); changed() }}>
-        <option value="">Choose account</option>
-        {status?.accounts.map((a) => <option key={a.id} value={a.id}>{a.mode === 'real' ? 'LIVE' : 'Demo'} {a.id} · {a.balance} {a.currency}</option>)}
-      </select></p>
-      <p><label>Market <input value={symbol} onChange={(e) => { setSymbol(e.target.value); changed() }} /></label></p>
-      <p><label>Stake <input inputMode="decimal" value={stake} onChange={(e) => { setStake(e.target.value); changed() }} /></label></p>
-      <p><label>Duration <input inputMode="numeric" value={duration} onChange={(e) => { setDuration(e.target.value); changed() }} /></label>
-        <select value={unit} onChange={(e) => { setUnit(e.target.value as 't' | 'm'); changed() }}><option value="t">ticks</option><option value="m">minutes</option></select></p>
-      <p><button disabled={busy || !accountId} onClick={() => getQuote('CALL')}>Quote Rise</button> <button disabled={busy || !accountId} onClick={() => getQuote('PUT')}>Quote Fall</button></p>
-      {quote && <>
-        <p><strong>{quote.contractType === 'CALL' ? 'Rise' : 'Fall'}: pay {quote.price}, receive {quote.payout} {quote.currency} if you win. You can lose the whole stake.</strong></p>
-        {live && <p><label>Type LIVE to confirm <input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label></p>}
-        <p><button disabled={busy || (live && confirm !== 'LIVE')} onClick={buy}>{live ? 'Buy with real money' : 'Buy on demo'}</button></p>
-      </>}
-      {message && <p role="status">{message}</p>}
-      <p><button disabled={busy} onClick={() => run(refresh)}>Refresh</button></p>
-      <ul>{status?.trades.map((t) => <li key={t.id}>{t.mode} · {t.symbol} · {t.contract_type === 'CALL' ? 'Rise' : 'Fall'} · {t.stake} · {t.status}{t.profit !== null ? ` · ${t.profit}` : ''}{t.note ? ` · ${t.note}` : ''}</li>)}</ul>
-    </section>
+    <>
+      <section className="panel payment-panel">
+        <div className="panel-heading">
+          <div><div className="panel-kicker">YOUR DERIV ACCOUNT</div><h2>Trade Rise / Fall</h2></div>
+          <span className={connected && !blocked ? 'billing-status active' : 'billing-status'}>{badge}</span>
+        </div>
+        {status?.problem && <p className="market-error">{status.problem} Check the DERIV_PAT and DERIV_APP_ID secrets.</p>}
+        <div className="field-group"><label>ACCOUNT</label>
+          <select className="rule-select" value={accountId} disabled={busy} onChange={(e) => { setAccountId(e.target.value); changed() }}>
+            <option value="">Choose account</option>
+            {status?.accounts.map((a) => <option key={a.id} value={a.id}>{a.mode === 'real' ? 'LIVE' : 'Demo'} · {a.balance} {a.currency} · {a.id}</option>)}
+          </select>
+        </div>
+        <div className="two-fields">
+          <div className="field-group"><label>STAKE{account ? ` (${account.currency})` : ''}</label>
+            <div className="number-field"><input inputMode="decimal" value={stake} disabled={busy} onChange={(e) => { setStake(e.target.value); changed() }} /></div>
+          </div>
+          <div className="field-group"><label>DURATION</label>
+            <div className="number-field"><input inputMode="numeric" value={duration} disabled={busy} onChange={(e) => { setDuration(e.target.value); changed() }} /></div>
+          </div>
+        </div>
+        <div className="mode-switch">
+          <button type="button" className={unit === 't' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('t'); changed() }}>Ticks</button>
+          <button type="button" className={unit === 'm' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('m'); changed() }}>Minutes</button>
+        </div>
+        <small className="field-hint">Market: {market.name}. Change it in the chart below.</small>
+        {blocked && <p className="market-error">{blocked}</p>}
+        <div className="builder-actions">
+          <button className="button button-primary" disabled={!ready} onClick={() => getQuote('CALL')}>Rise ↑</button>
+          <button className="button button-secondary" disabled={!ready} onClick={() => getQuote('PUT')}>Fall ↓</button>
+        </div>
+        {quote && <>
+          <p><strong>{quote.live ? 'LIVE' : 'Demo'} · {quote.marketName} · {quote.contractType === 'CALL' ? 'Rise' : 'Fall'} · {quote.order.duration} {quote.order.durationUnit === 't' ? 'ticks' : 'min'}</strong></p>
+          <p className="billing-footnote">Pay {quote.price}, receive {quote.payout} {quote.currency} if you win. You can lose the whole stake.</p>
+          {quote.live && <div className="field-group"><label>TYPE LIVE TO CONFIRM</label><div className="number-field"><input value={confirm} autoCapitalize="characters" onChange={(e) => setConfirm(e.target.value.toUpperCase())} /></div></div>}
+          <div className="builder-actions">
+            <button className="button button-primary" disabled={busy || (quote.live && confirm !== 'LIVE')} onClick={buy}>{quote.live ? 'Buy with real money' : 'Buy on demo'}</button>
+          </div>
+        </>}
+        {(busy || message) && <div className="run-message" role="status"><span className="message-dot"/>{busy ? 'Talking to Deriv…' : message}</div>}
+        <div className="builder-actions"><button className="button button-secondary" disabled={busy} onClick={() => run(refresh)}>Refresh</button></div>
+        {status && <small className="field-hint">Maximum stake {status.maxStake} · Daily loss limit {status.maxDailyLoss}</small>}
+      </section>
+      <section className="panel payment-panel">
+        <div className="panel-heading"><div><div className="panel-kicker">HISTORY</div><h2>Your trades</h2></div></div>
+        {status?.trades.length ? status.trades.map((t) => <div className="settings-row" key={t.id}>
+          <span>{t.mode === 'real' ? 'LIVE' : 'Demo'} · {t.symbol} · {t.contract_type === 'CALL' ? 'Rise' : 'Fall'} · {t.stake}</span>
+          <strong>{t.status === 'settled' ? `${(t.profit ?? 0) >= 0 ? '+' : ''}${t.profit}` : t.note || t.status}</strong>
+        </div>) : <p className="billing-footnote">No trades yet.</p>}
+      </section>
+      <MarketTimeline onMarketChange={pickMarket} />
+    </>
   )
 }

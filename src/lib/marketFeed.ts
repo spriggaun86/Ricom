@@ -22,3 +22,22 @@ export function isQuoteFresh(lastLiveAt: number | null, now: number, staleAfterM
   const age = now - lastLiveAt
   return age >= 0 && age <= staleAfterMs
 }
+
+export type MarketSymbol = { symbol: string; display_name: string; market: string; submarket: string; decimals: number }
+
+// Deriv's current API sends underlying_symbol, underlying_symbol_name and pip_size
+// (the legacy names were symbol, display_name and pip). Both are accepted.
+export function normalizeSymbols(items: unknown): MarketSymbol[] {
+  if (!Array.isArray(items)) return []
+  return items.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const row = item as Record<string, unknown>
+    const symbol = row.underlying_symbol ?? row.symbol
+    if (typeof symbol !== 'string' || !symbol) return []
+    const name = row.underlying_symbol_name ?? row.display_name
+    const pip = Number(row.pip_size ?? row.pip)
+    // A pip size of 0.01 means two decimal places.
+    const decimals = Number.isFinite(pip) && pip > 0 && pip < 1 ? Math.min(8, Math.round(-Math.log10(pip))) : 2
+    return [{ symbol, display_name: typeof name === 'string' && name ? name : symbol, market: String(row.market ?? ''), submarket: String(row.submarket ?? ''), decimals }]
+  })
+}

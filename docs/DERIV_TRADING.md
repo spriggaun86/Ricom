@@ -1,6 +1,6 @@
 # Deriv trading (owner only)
 
-Manual Rise/Fall trades from Settings, for one owner account. No automated trading.
+Manual Rise/Fall trades from the Live trading tab, for one owner account. No automated trading.
 Not yet tested against Deriv: response fields must be confirmed on demo before going live.
 
 ## Supabase Edge Function secrets

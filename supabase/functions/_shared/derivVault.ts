@@ -17,6 +17,24 @@ export async function encryptDerivToken(token: string, userId: string, rawKey: U
   return { ciphertext: base64(new Uint8Array(encrypted)), iv: base64(iv) };
 }
 
+export async function decryptDerivToken(ciphertext: string, ivValue: string, userId: string, rawKey: Uint8Array): Promise<string> {
+  const decode = (value: string) => {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  };
+  const keyBuffer = new ArrayBuffer(rawKey.byteLength);
+  new Uint8Array(keyBuffer).set(rawKey);
+  const key = await crypto.subtle.importKey("raw", keyBuffer, "AES-GCM", false, ["decrypt"]);
+  const additionalData = new TextEncoder().encode("ricom:deriv-token:v1:" + userId);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: decode(ivValue), additionalData, tagLength: 128 },
+    key,
+    decode(ciphertext),
+  );
+  return new TextDecoder().decode(plain);
+}
+
 export function safeDerivAccounts(payload: unknown): Record<string, unknown>[] {
   if (!isRecord(payload)) return [];
   const root = isRecord(payload.data) ? payload.data : payload;

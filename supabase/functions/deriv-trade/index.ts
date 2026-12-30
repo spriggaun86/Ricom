@@ -1,36 +1,44 @@
-// Admin-only manual Rise/Fall trading with the owner's Deriv Personal Access Token.
+// Customer-scoped Deriv trading. Every request uses the authenticated user's encrypted OAuth token.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { decryptDerivToken } from "../_shared/derivVault.ts";
 
 const API = "https://api.derivws.com/trading/v1/options/accounts";
 type Json = Record<string, any>;
-
 const origins = [
-  "https://ricom.mrcarguy254.workers.dev", "http://localhost:5173",
+  "https://ricom.mrcarguy254.workers.dev", "http://localhost:5173", "http://localhost:3000",
   ...(Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((v) => v.trim()).filter(Boolean),
 ];
-const env = (name: string) => Deno.env.get(name) ?? "";
+const env = (name: string) => (Deno.env.get(name) ?? "").trim();
 const limit = (name: string, fallback: number) => {
   const value = Number(env(name) || fallback);
-  return Number.isFinite(value) && value > 0 ? value : 0; // a bad value blocks trading
+  return Number.isFinite(value) && value > 0 ? value : 0;
 };
-
+const decodeKey = (value: string) => {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+};
 class Refused extends Error {}
 
-async function rest(url: string, method = "GET"): Promise<Json> {
+async function rest(token: string, url: string, method = "GET"): Promise<Json> {
   const res = await fetch(url, {
     method,
-    headers: { Authorization: "Bearer " + env("DERIV_PAT"), "Deriv-App-ID": env("DERIV_APP_ID") },
+    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
     signal: AbortSignal.timeout(10000),
   });
-  if (!res.ok) throw new Refused("Deriv refused the request (" + res.status + ").");
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null))?.errors?.[0]?.message;
+    if (res.status === 401 || res.status === 403) throw new Refused("Your Deriv authorization is expired or missing trade permission. Reconnect your Deriv account and approve trading access.");
+    throw new Refused("Deriv refused the request (" + res.status + (detail ? ": " + String(detail).slice(0, 160) : "") + ").");
+  }
   return await res.json();
 }
 
-async function accounts() {
-  const body = await rest(API);
+async function accounts(token: string) {
+  const body = await rest(token, API);
   const rows: Json[] = Array.isArray(body.data) ? body.data : body.data?.accounts ?? [];
-  return rows.map((r) => ({
+  return rows.filter((r) => r.status !== "inactive").map((r) => ({
     id: String(r.account_id ?? r.id ?? ""),
     mode: r.account_type === "demo" ? "demo" : r.account_type === "real" ? "real" : "unknown",
     currency: String(r.currency ?? ""),
@@ -38,12 +46,11 @@ async function accounts() {
   })).filter((a) => a.id && a.mode !== "unknown");
 }
 
-// Opens a single-use authenticated socket for one account.
-async function connect(accountId: string, mode: string) {
-  const body = await rest(API + "/" + encodeURIComponent(accountId) + "/otp", "POST");
+async function connect(token: string, accountId: string, mode: string) {
+  const body = await rest(token, API + "/" + encodeURIComponent(accountId) + "/otp", "POST");
   const url = new URL(String(body.data?.url));
   if (url.protocol !== "wss:" || url.hostname !== "api.derivws.com" || !url.pathname.endsWith("/ws/" + mode)) {
-    throw new Refused("Deriv returned a connection that does not match the account type.");
+    throw new Refused("Deriv returned a connection that does not match the selected account type.");
   }
   const ws = new WebSocket(url);
   await new Promise<void>((resolve, reject) => {
@@ -56,7 +63,8 @@ async function connect(accountId: string, mode: string) {
     const req_id = ++reqId;
     const timer = setTimeout(() => reject(new Error("timeout")), 10000);
     ws.addEventListener("message", function onMessage(event) {
-      const message = JSON.parse(event.data);
+      let message: Json;
+      try { message = JSON.parse(event.data); } catch { return; }
       if (message.req_id !== req_id) return;
       clearTimeout(timer);
       ws.removeEventListener("message", onMessage);
@@ -83,50 +91,74 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authorization = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
-      auth: { persistSession: false }, global: { headers: { Authorization: authorization } },
-    });
-    const { data: { user } } = await userClient.auth.getUser(authorization.replace(/^Bearer /, ""));
-    if (!user) return reply({ error: "Sign in first." }, 401);
-    const { data: isAdmin } = await userClient.rpc("is_ricom_admin");
-    // The token belongs to one person, so an admin role alone is not enough.
-    if (isAdmin !== true || user.id !== env("DERIV_OWNER_USER_ID")) return reply({ error: "Not allowed." }, 403);
-    if (!env("DERIV_PAT") || !env("DERIV_APP_ID")) return reply({ error: "Deriv trading is not configured." }, 503);
+    if (!authorization.startsWith("Bearer ")) return reply({ error: "Sign in first." }, 401);
+    const supabaseUrl = env("SUPABASE_URL"), anonKey = env("SUPABASE_ANON_KEY");
+    const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY"), encryptionKey = env("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
+    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey) return reply({ error: "Customer Deriv authorization is not configured." }, 503);
+    const key = decodeKey(encryptionKey);
+    if (key.length !== 32) return reply({ error: "Deriv token encryption is not configured correctly." }, 503);
 
-    const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+    const userClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data: { user }, error: authError } = await userClient.auth.getUser(authorization.slice(7));
+    if (authError || !user) return reply({ error: "Your Ricom session is invalid or expired." }, 401);
+
+    const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: vault, error: vaultError } = await db.from("deriv_oauth_vault")
+      .select("encrypted_access_token,encryption_iv,token_expires_at")
+      .eq("user_id", user.id).maybeSingle();
+    if (vaultError) return reply({ error: "Could not load your secure Deriv authorization." }, 503);
+    if (!vault) return reply({ error: "Connect your own Deriv account before using the trading desk." }, 409);
+    const expires = Date.parse(String(vault.token_expires_at ?? ""));
+    if (!Number.isFinite(expires) || expires <= Date.now() + 60000) return reply({ error: "Your Deriv authorization has expired. Reconnect your account." }, 401);
+
+    let token: string;
+    try {
+      token = await decryptDerivToken(String(vault.encrypted_access_token), String(vault.encryption_iv), user.id, key);
+    } catch {
+      console.error("Deriv token decryption failed for authenticated customer");
+      return reply({ error: "Could not securely read your Deriv authorization. Reconnect your account." }, 503);
+    }
+
     const input: Json = await req.json();
-    const tradingOn = env("DERIV_TRADING_ENABLED") === "true";
-    const liveOn = env("DERIV_LIVE_ENABLED") === "true";
+    const tradingOn = env("DERIV_TRADING_ENABLED").toLowerCase() === "true";
+    const liveOn = env("DERIV_LIVE_ENABLED").toLowerCase() === "true";
     const maxStake = limit("DERIV_MAX_STAKE", 1);
     const maxDailyLoss = limit("DERIV_MAX_DAILY_LOSS", 5);
+    let list: Awaited<ReturnType<typeof accounts>>;
+    try {
+      list = await accounts(token);
+    } catch (error) {
+      return reply({ error: error instanceof Refused ? error.message : "Could not verify your Deriv accounts." }, 403);
+    }
 
     if (input.action === "status") {
-      const list = await accounts();
-      // Settle open trades so the loss limit and history are current.
       const { data: open } = await db.from("deriv_trades").select("id,account_id,mode,contract_id")
         .eq("user_id", user.id).eq("status", "open").limit(10);
       for (const trade of open ?? []) {
         try {
-          const socket = await connect(trade.account_id, trade.mode);
+          const socket = await connect(token, trade.account_id, trade.mode);
           try {
             const c = (await socket.call({ proposal_open_contract: 1, contract_id: trade.contract_id })).proposal_open_contract;
             if (c?.is_sold && Number.isFinite(Number(c.profit))) {
-              await db.from("deriv_trades").update({ status: "settled", profit: Number(c.profit) }).eq("id", trade.id);
+              await db.from("deriv_trades").update({ status: "settled", profit: Number(c.profit) }).eq("id", trade.id).eq("user_id", user.id);
             }
           } finally { socket.close(); }
-        } catch { /* stays open and keeps counting against the limit */ }
+        } catch { /* unresolved contracts remain open and count against the loss guard */ }
       }
       const { data: trades } = await db.from("deriv_trades")
         .select("id,mode,symbol,contract_type,stake,status,profit,note,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
-      return reply({ accounts: list, trades: trades ?? [], tradingOn, liveOn, maxStake, maxDailyLoss });
+      return reply({ accounts: list, trades: trades ?? [], tradingOn, liveOn, maxStake, maxDailyLoss, tradingEnabled: false });
     }
 
     if (input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
-    if (!tradingOn) return reply({ error: "Trading is switched off." }, 403);
-    const account = (await accounts()).find((a) => a.id === input.accountId);
-    if (!account) return reply({ error: "Unknown Deriv account." }, 400);
-    if (account.mode === "real" && !liveOn) return reply({ error: "Live trading is switched off." }, 403);
+    if (!tradingOn) return reply({ error: "Trading is switched off by Ricom's safety controls." }, 403);
+    const account = list.find((a) => a.id === input.accountId);
+    if (!account) return reply({ error: "That Deriv account is not connected to your Ricom profile." }, 403);
+    if (account.mode === "real" && !liveOn) return reply({ error: "Live trading is switched off. Use a demo account." }, 403);
     const { symbol, contractType, stake, duration, durationUnit } = input;
     if (!/^[A-Za-z0-9_]{2,30}$/.test(symbol) || !["CALL", "PUT"].includes(contractType) ||
         typeof stake !== "number" || !(stake > 0) || stake > maxStake || Math.round(stake * 100) / 100 !== stake ||
@@ -134,7 +166,7 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Check the trade details. Maximum stake is " + maxStake + "." }, 400);
     }
 
-    const socket = await connect(account.id, account.mode);
+    const socket = await connect(token, account.id, account.mode);
     try {
       const quote = (await socket.call({
         proposal: 1, amount: stake, basis: "stake", contract_type: contractType, currency: account.currency,
@@ -143,37 +175,36 @@ Deno.serve(async (req: Request) => {
       const payout = Number(quote?.payout), price = Number(quote?.ask_price);
       if (!quote?.id || !(price > 0) || price > stake || !(payout > price)) throw new Refused("Deriv returned an unusable quote.");
       if (input.action === "quote") return reply({ payout, price, currency: account.currency });
-
       if (account.mode === "real" && input.confirm !== "LIVE") return reply({ error: "Type LIVE to confirm a real-money trade." }, 400);
-      if (typeof input.minPayout !== "number" || payout < input.minPayout) {
-        return reply({ error: "The price changed. Get a new quote." }, 409);
-      }
+      if (typeof input.minPayout !== "number" || payout < input.minPayout) return reply({ error: "The price changed. Get a new quote." }, 409);
+
       const { data: tradeId, error } = await db.rpc("reserve_deriv_trade", {
         p_user: user.id, p_request: input.requestId, p_mode: account.mode, p_account: account.id,
         p_symbol: symbol, p_type: contractType, p_stake: stake, p_max_daily_loss: maxDailyLoss,
       });
-      if (error) {
-        return reply({ error: error.message.includes("daily_loss_limit")
-          ? "Daily loss limit reached." : "This trade could not be recorded, so it was not sent." }, 409);
-      }
+      if (error) return reply({ error: error.message.includes("daily_loss_limit")
+        ? "Daily loss limit reached." : "This trade could not be recorded, so it was not sent." }, 409);
       try {
         const bought = (await socket.call({ buy: quote.id, price })).buy;
         if (!bought?.contract_id) throw new Error("no contract id");
-        const saved = await db.from("deriv_trades").update({ status: "open", contract_id: bought.contract_id }).eq("id", tradeId);
+        const saved = await db.from("deriv_trades").update({ status: "open", contract_id: bought.contract_id })
+          .eq("id", tradeId).eq("user_id", user.id);
         if (saved.error) console.error("trade bought but not saved", bought.contract_id);
         return reply({ ok: true, contractId: bought.contract_id });
       } catch (cause) {
-        // A Deriv error means no purchase. Anything else leaves the outcome unknown: never retry.
         const rejected = cause instanceof Refused;
         await db.from("deriv_trades").update({
           status: rejected ? "rejected" : "unknown",
           note: rejected ? cause.message.slice(0, 200) : "Check this trade in Deriv",
-        }).eq("id", tradeId);
+        }).eq("id", tradeId).eq("user_id", user.id);
         return reply({ error: rejected ? cause.message : "No reply from Deriv. Check your Deriv account before trading again." }, 502);
       }
     } finally { socket.close(); }
   } catch (error) {
-    if (error instanceof Refused) return reply({ error: error.message }, 502);
+    if (error instanceof Refused) {
+      console.warn("deriv-trade refused:", error.message);
+      return reply({ error: error.message }, 502);
+    }
     console.error("deriv-trade failed", error instanceof Error ? error.name : "unknown");
     return reply({ error: "Deriv trading request failed." }, 500);
   }

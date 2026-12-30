@@ -178,6 +178,6 @@ export default function SafeDisconnectPanel({
       </div>
     </>}
     {error && <p className="safe-error">{error}</p>}
-    <p className="safe-footnote"><ShieldCheck size={13}/> Demo session watchdog only. The server pauses this session after three missed heartbeats (normally around 45–75 seconds). It blocks Ricom paper entries while paused. It does not close or protect a Deriv contract; live trading remains disabled until authenticated broker-side safeguards are implemented and verified.</p>
+    <p className="safe-footnote"><ShieldCheck size={13}/> Demo session watchdog only. The server pauses this session after three missed heartbeats (normally around 45–75 seconds). It blocks Ricom paper entries while paused. It does not close or protect a Deriv contract.</p>
   </section>
 }

@@ -1,78 +1,108 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { safeDerivAccounts } from "../_shared/derivVault.ts";
+import { decryptDerivToken, safeDerivAccounts } from "../_shared/derivVault.ts";
 
-const extraOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
-  .split(",").map((value) => value.trim()).filter((value) => value.startsWith("https://"));
-const allowedOrigin = (origin: string) =>
-  origin === "https://ricom.mrcarguy254.workers.dev" ||
-  origin === "http://localhost:5173" ||
-  origin === "http://localhost:3000" ||
-  extraOrigins.includes(origin);
-const cors = (origin: string) => ({
-  "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-});
+const allowedOrigins = new Set([
+  "https://ricom.mrcarguy254.workers.dev",
+  "http://localhost:5173",
+  "http://localhost:3000",
+  ...(Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((v) => v.trim()).filter((v) => v.startsWith("https://")),
+]);
+const decodeKey = (value: string) => {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+};
 const json = (body: unknown, headers: HeadersInit, status = 200) =>
   new Response(JSON.stringify(body), { status, headers });
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
-  if (!allowedOrigin(origin)) return new Response("Origin not allowed", { status: 403 });
-  const headers = { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (!allowedOrigins.has(origin)) return new Response("Origin not allowed", { status: 403 });
+  const headers = {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    Vary: "Origin",
+  };
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, headers, 405);
 
   try {
     const authorization = req.headers.get("Authorization") ?? "";
-    if (!authorization.startsWith("Bearer ")) {
-      return json({ error: "Sign in to view your Deriv connection." }, headers, 401);
-    }
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-      return json({ error: "Deriv connection is not configured." }, headers, 503);
-    }
+    if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view your Deriv connection." }, headers, 401);
+    const url = Deno.env.get("SUPABASE_URL");
+    const anon = Deno.env.get("SUPABASE_ANON_KEY");
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const keyText = Deno.env.get("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
+    if (!url || !anon || !service || !keyText) return json({ error: "Deriv connection is not configured." }, headers, 503);
+    const key = decodeKey(keyText);
+    if (key.length !== 32) return json({ error: "Deriv connection is not configured correctly." }, headers, 503);
 
-    const authClient = createClient(supabaseUrl, anonKey, {
+    const auth = createClient(url, anon, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: authorization } },
     });
-    const { data: { user }, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    const { data: { user }, error: authError } = await auth.auth.getUser(authorization.slice(7));
     if (authError || !user) return json({ error: "Your Ricom session is invalid or expired." }, headers, 401);
 
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await admin.from("deriv_oauth_vault")
-      .select("token_expires_at,accounts,accounts_last_checked_at")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: row, error } = await admin.from("deriv_oauth_vault")
+      .select("encrypted_access_token,encryption_iv,token_expires_at,accounts,accounts_last_checked_at")
+      .eq("user_id", user.id).maybeSingle();
     if (error) {
-      console.error("Could not read Deriv connection status", error.code ?? "unknown");
+      console.error("Could not read Deriv vault", error.code ?? "unknown");
       return json({ error: "Could not load Deriv connection status." }, headers, 503);
     }
-    if (!data) return json({ connected: false, expired: false, accounts: [], tokenExpiresAt: null }, headers);
+    if (!row) return json({ connected: false, expired: false, accounts: [], accountListingEnabled: false, tradeScopeRequested: true, tradingEnabled: false }, headers);
 
-    const expiresAt = typeof data.token_expires_at === "string" ? data.token_expires_at : null;
-    const expiryTime = expiresAt ? Date.parse(expiresAt) : 0;
-    const connected = Number.isFinite(expiryTime) && expiryTime > Date.now() + 60000;
-    const accounts = safeDerivAccounts({ data: { accounts: data.accounts } });
+    const expiry = typeof row.token_expires_at === "string" ? Date.parse(row.token_expires_at) : 0;
+    if (!Number.isFinite(expiry) || expiry <= Date.now() + 60000) {
+      return json({ connected: false, expired: true, accounts: [], tokenExpiresAt: row.token_expires_at, accountListingEnabled: false, tradeScopeRequested: true, tradingEnabled: false }, headers);
+    }
+
+    let token: string;
+    try {
+      token = await decryptDerivToken(String(row.encrypted_access_token), String(row.encryption_iv), user.id, key);
+    } catch {
+      console.error("Deriv vault decryption failed for authenticated user");
+      return json({ error: "Could not securely read your Deriv connection. Reconnect your account." }, headers, 503);
+    }
+
+    const response = await fetch("https://api.derivws.com/trading/v1/options/accounts", {
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 403) {
+      return json({
+        connected: true, expired: false, accounts: [], tokenExpiresAt: row.token_expires_at,
+        accountListingEnabled: false, tradeScopeRequested: true, scopeMissing: true, tradingEnabled: false,
+        message: "Reconnect Deriv and approve the trade permission to enable your account list.",
+      }, headers);
+    }
+    if (response.status === 401) {
+      return json({ connected: false, expired: true, accounts: [], tokenExpiresAt: row.token_expires_at, accountListingEnabled: false, tradeScopeRequested: true, tradingEnabled: false, message: "Deriv authorization expired. Reconnect your account." }, headers);
+    }
+    if (!response.ok) {
+      console.warn("Deriv account list request failed", response.status);
+      return json({ error: "Deriv could not return your account list. Try refreshing shortly." }, headers, 502);
+    }
+
+    const accounts = safeDerivAccounts(await response.json());
+    const checkedAt = new Date().toISOString();
+    const { error: saveError } = await admin.from("deriv_oauth_vault")
+      .update({ accounts, accounts_last_checked_at: checkedAt, updated_at: checkedAt })
+      .eq("user_id", user.id);
+    if (saveError) console.warn("Could not cache safe Deriv account summary", saveError.code ?? "unknown");
     return json({
-      connected,
-      expired: !connected,
-      accounts,
-      tokenExpiresAt: expiresAt,
-      accountsLastCheckedAt: data.accounts_last_checked_at,
-      accountListingEnabled: false,
-      tradeScopeRequested: false,
-      tradingEnabled: false,
+      connected: true, expired: false, accounts, tokenExpiresAt: row.token_expires_at,
+      accountsLastCheckedAt: checkedAt, accountListingEnabled: true, tradeScopeRequested: true,
+      scopeMissing: false, tradingEnabled: false,
     }, headers);
   } catch (error) {
-    console.error("deriv-oauth-status failed", error instanceof Error ? error.name : "unknown error");
+    console.error("deriv-oauth-status failed", error instanceof Error ? error.name : "unknown");
     return json({ error: "Could not load Deriv connection status." }, headers, 500);
   }
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, RefreshCw, ShieldCheck, Users, Wifi, WifiOff } from 'lucide-react'
+import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, RefreshCw, ShieldCheck, Users, Wifi } from 'lucide-react'
 import MarketTimeline from './MarketTimeline'
 import { supabase } from '../lib/supabase'
 import { evaluateCandleStrategy, type CandleRule } from '../lib/candleEngine'
@@ -83,18 +83,18 @@ export default function AdminConsole({ onUseSuggestion, onAskSpriggo }: {
     </div>
     <div className="admin-two-column">
       <section className="panel admin-broker-card">
-        <div className="panel-heading"><div><div className="panel-kicker">BROKER CONNECTIVITY</div><h2>Deriv execution status</h2></div><span className="admin-state pending"><WifiOff size={13}/> NOT CONNECTED</span></div>
+        <div className="panel-heading"><div><div className="panel-kicker">BROKER CONNECTIVITY</div><h2>Deriv execution status</h2></div><span className="admin-state pending"><ShieldCheck size={13}/> OWNER ONLY</span></div>
         <div className="admin-big-status">Public market feed <b className="admin-good"><Wifi size={13}/> READ-ONLY</b></div>
-        <p>Ricom can stream Deriv prices, fetch historical candles and request public CALL/PUT price proposals. Authenticated account sessions, contract purchases, deal monitoring and real-money reconciliation are not connected yet.</p>
-        <div className="admin-deal-count"><span>REAL DERIV DEALS</span><strong>Unavailable</strong><small>No authenticated execution service is connected. Paper trades are not included in this figure.</small></div>
-        <div className="admin-deal-count"><span>LIVE TRADE CONTROL</span><strong>Disabled safely</strong><small>Will remain disabled until the Deriv OAuth/token flow, server-side order gateway and kill switch pass testing.</small></div>
+        <p>Ricom streams public Deriv prices. Manual Rise/Fall trading on the owner account is in the Live trading tab. Automated trading and customer trading accounts are not built.</p>
+        <div className="admin-deal-count"><span>REAL DERIV DEALS</span><strong>See Live trading</strong><small>Owner trades are listed there. Paper trades are not included.</small></div>
+        <div className="admin-deal-count"><span>LIVE TRADE CONTROL</span><strong>Server switch</strong><small>Controlled by the DERIV_TRADING_ENABLED and DERIV_LIVE_ENABLED secrets.</small></div>
       </section>
       <section className="panel admin-broker-card">
         <div className="panel-heading"><div><div className="panel-kicker">PLATFORM READINESS</div><h2>Operational checks</h2></div><ShieldCheck size={18}/></div>
         <div className="admin-check-row"><span>Admin role verified by database RPC</span><b className="admin-good">SERVER-SIDE</b></div>
         <div className="admin-check-row"><span>Online presence heartbeat</span><b className="admin-good">ENABLED</b></div>
         <div className="admin-check-row"><span>Deriv candles & public price proposals</span><b className="admin-good">READ-ONLY</b></div>
-        <div className="admin-check-row"><span>Real-money broker execution</span><b className="admin-warn">NOT READY</b></div>
+        <div className="admin-check-row"><span>Real-money broker execution</span><b className="admin-warn">OWNER ONLY</b></div>
         <div className="admin-check-row"><span>Payments and subscription activation</span><b className="admin-warn">NOT READY</b></div>
         <div className="admin-check-row"><span>Admin audit trail</span><b className="admin-warn">NOT IMPLEMENTED</b></div>
       </section>
