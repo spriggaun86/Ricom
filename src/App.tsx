@@ -383,24 +383,30 @@ export default function App() {
       favorableSignals: evaluation.favorableSignals,
     }
     if (supabase && session?.user) {
-      const { error } = await supabase.from('strategy_rule_tests').insert({
-        user_id: session.user.id,
-        strategy_name: strategy.name,
-        rule_type: strategy.ruleType,
-        market_symbol: runMode === 'live' ? selectedMarket.symbol : 'SAMPLE',
-        source_mode: runMode,
-        strategy_id: strategy.id !== 'draft' && !strategy.id.startsWith('local-') ? strategy.id : null,
-        tick_values: record.tickValues,
-        direction: record.direction,
-        threshold: strategy.threshold,
-        matching_percent: record.directionalPercent,
-        moves_checked: record.movesChecked,
-        result: record.result,
-        evaluated_signals: record.evaluatedSignals,
-        resolved_signals: record.resolvedSignals,
-        favorable_signals: record.favorableSignals,
-      })
-      if (error) { setRunMessage(`Test calculated, but could not save it: ${error.message}`); setRunning(false); return }
+      try {
+        const { error } = await supabase.from('strategy_rule_tests').insert({
+          user_id: session.user.id,
+          strategy_name: strategy.name,
+          rule_type: strategy.ruleType,
+          market_symbol: runMode === 'live' ? selectedMarket.symbol : 'SAMPLE',
+          source_mode: runMode,
+          strategy_id: strategy.id !== 'draft' && !strategy.id.startsWith('local-') ? strategy.id : null,
+          tick_values: record.tickValues,
+          direction: record.direction,
+          threshold: strategy.threshold,
+          matching_percent: record.directionalPercent,
+          moves_checked: record.movesChecked,
+          result: record.result,
+          evaluated_signals: record.evaluatedSignals,
+          resolved_signals: record.resolvedSignals,
+          favorable_signals: record.favorableSignals,
+        })
+        if (error) { setRunMessage(`Test calculated, but could not save it: ${error.message}`); setRunning(false); return }
+      } catch (error) {
+        setRunMessage(error instanceof Error ? `Could not save test history: ${error.message}` : 'Could not save test history. Try again.')
+        setRunning(false)
+        return
+      }
     }
     setTests(current => [record, ...current])
     setSessionTestCount(count => count + 1)
