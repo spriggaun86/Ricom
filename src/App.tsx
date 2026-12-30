@@ -18,7 +18,7 @@ import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 import DerivAccountConnection from './components/DerivAccountConnection'
 import DerivTradingDesk from './components/DerivTradingDesk'
 import LastDigitAnalyzer from './components/LastDigitAnalyzer'
-import BotBuilder from './components/BotBuilder'
+import HLProBotDesk from './components/HLProBotDesk'
 import AssistantMarkdown from './components/AssistantMarkdown'
 
 type Strategy = {
@@ -756,7 +756,7 @@ export default function App() {
           {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading' || activeTab === 'Digit Intelligence' || activeTab === 'Bot Builder') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''} ${activeTab === 'Digit Intelligence' ? 'digit-grid' : ''} ${activeTab === 'Bot Builder' ? 'bot-builder-grid' : ''}`}>
             <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} onFreshnessChange={setQuoteFresh} />
             {activeTab === 'Digit Intelligence' && <LastDigitAnalyzer ticks={marketTicks} decimals={selectedMarket.decimals} marketName={selectedMarket.name} marketSymbol={selectedMarket.symbol} feedFresh={quoteFresh} />}
-            {activeTab === 'Bot Builder' && <BotBuilder ticks={marketTicks} decimals={selectedMarket.decimals} marketName={selectedMarket.name} marketSymbol={selectedMarket.symbol} feedFresh={quoteFresh} />}
+            {activeTab === 'Bot Builder' && <HLProBotDesk ticks={marketTicks} marketName={selectedMarket.name} marketSymbol={selectedMarket.symbol} feedFresh={quoteFresh} hasProAccess={hasProAccess} isAdmin={isAdmin} />}
             {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={quoteFresh && marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
             {activeTab === 'Simulation lab' && <CandleChart prices={runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)} />}
             {activeTab === 'Simulation lab' && <HistoricalBacktest symbol={selectedMarket.symbol} marketName={selectedMarket.name} rule={strategy.ruleType} direction={strategy.direction} expiryCandles={strategy.duration} />}
