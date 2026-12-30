@@ -183,6 +183,7 @@ Deno.serve(async (req: Request) => {
     const account = list.find((a) => a.id === input.accountId);
     if (!account) return reply({ error: "That Deriv account is not connected to your Ricom profile." }, 403);
     if (account.mode === "real" && !liveOn) return reply({ error: "Live trading is switched off. Use a demo account." }, 403);
+    if (input.automated === true && account.mode !== "demo") return reply({ error: "Automated execution is restricted to Deriv demo accounts." }, 403);
     const { symbol, contractType, stake, duration, durationUnit, barrier } = input;
     if (!/^[A-Za-z0-9_]{2,30}$/.test(symbol) || !["CALL", "PUT"].includes(contractType) ||
         typeof stake !== "number" || !(stake > 0) || stake > maxStake || Math.round(stake * 100) / 100 !== stake ||
@@ -202,7 +203,7 @@ Deno.serve(async (req: Request) => {
       if (!quote?.id || !(price > 0) || price > stake || !(payout > price)) throw new Refused("Deriv returned an unusable quote.");
       if (input.action === "quote") return reply({ payout, price, currency: account.currency });
       if (account.mode === "real" && input.confirm !== "LIVE") return reply({ error: "Type LIVE to confirm a real-money trade." }, 400);
-      if (typeof input.minPayout !== "number" || payout < input.minPayout) return reply({ error: "The price changed. Get a new quote." }, 409);
+      if (input.automated !== true && (typeof input.minPayout !== "number" || payout < input.minPayout)) return reply({ error: "The price changed. Get a new quote." }, 409);
       if (typeof input.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId)) {
         return reply({ error: "A valid one-time trade request ID is required." }, 400);
       }
@@ -268,7 +269,7 @@ Deno.serve(async (req: Request) => {
         const saved = await db.from("deriv_trades").update({ status: "open", contract_id: bought.contract_id })
           .eq("id", tradeId).eq("user_id", user.id);
         if (saved.error) console.error("trade bought but not saved", bought.contract_id);
-        return reply({ ok: true, contractId: bought.contract_id });
+        return reply({ ok: true, contractId: bought.contract_id, payout, price, currency: account.currency });
       } catch (cause) {
         const rejected = cause instanceof Refused;
         await db.from("deriv_trades").update({
