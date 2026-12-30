@@ -131,6 +131,10 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
   }, [addLog, confirmations, demoAccount, duration, marketSymbol, refresh, stake, stop])
 
   useEffect(() => {
+    if (running && (!hasProAccess || !feedFresh || !status?.tradingOn || !demoAccount)) {
+      stop('Automation paused because access, Deriv execution or the live market feed is no longer available.')
+      return
+    }
     if (!running || !hasProAccess || !feedFresh || !status?.tradingOn || !demoAccount || ticks.length < 2) return
     const tick = ticks[ticks.length - 1]
     if (processedTick.current === ticks.length) return
