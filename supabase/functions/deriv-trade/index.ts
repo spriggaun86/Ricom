@@ -147,17 +147,32 @@ Deno.serve(async (req: Request) => {
     if (input.action === "status") {
       const { data: open } = await db.from("deriv_trades").select("id,account_id,mode,contract_id")
         .eq("user_id", user.id).eq("status", "open").limit(10);
+      // Reuse one authenticated Deriv WebSocket per account instead of creating
+      // a new OTP + WebSocket handshake for every unsettled contract.
+      const byAccount = new Map<string, Json[]>();
       for (const trade of open ?? []) {
+        const key = String(trade.account_id);
+        byAccount.set(key, [...(byAccount.get(key) ?? []), trade]);
+      }
+      await Promise.all([...byAccount.entries()].map(async ([accountId, tradesForAccount]) => {
+        const mode = String(tradesForAccount[0]?.mode ?? "demo");
         try {
-          const socket = await connect(token, trade.account_id, trade.mode);
+          const socket = await connect(token, accountId, mode);
           try {
-            const c = (await socket.call({ proposal_open_contract: 1, contract_id: trade.contract_id })).proposal_open_contract;
-            if (c?.is_sold && Number.isFinite(Number(c.profit))) {
-              await db.from("deriv_trades").update({ status: "settled", profit: Number(c.profit) }).eq("id", trade.id).eq("user_id", user.id);
-            }
+            const checks = await Promise.all(tradesForAccount.map(async (trade) => {
+              try {
+                const c = (await socket.call({ proposal_open_contract: 1, contract_id: trade.contract_id })).proposal_open_contract;
+                if (c?.is_sold && Number.isFinite(Number(c.profit))) {
+                  return db.from("deriv_trades").update({ status: "settled", profit: Number(c.profit) })
+                    .eq("id", trade.id).eq("user_id", user.id);
+                }
+              } catch { /* leave unresolved contracts open */ }
+              return null;
+            }));
+            await Promise.all(checks.filter(Boolean));
           } finally { socket.close(); }
         } catch { /* unresolved contracts remain open and count against the loss guard */ }
-      }
+      }));
       const { data: trades } = await db.from("deriv_trades")
         .select("id,mode,symbol,contract_type,stake,status,profit,note,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
