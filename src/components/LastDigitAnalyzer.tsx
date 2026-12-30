@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Activity, BarChart3, Info, Radio, Target } from 'lucide-react'
 import { analyzeLastDigits } from '../lib/lastDigitAnalyzer'
+import './LastDigitAnalyzer.css'
 type Props = { ticks: number[]; decimals: number; marketName: string; marketSymbol: string; feedFresh: boolean }
 const WINDOWS = [50, 120, 250, 500] as const
 export default function LastDigitAnalyzer({ ticks, decimals, marketName, marketSymbol, feedFresh }: Props) {
