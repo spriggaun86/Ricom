@@ -227,6 +227,7 @@ Deno.serve(async (req: Request) => {
       marketDataStatus,
       latestPrice,
       marketEvidence,
+      hlProReadout,
       lastDigitAnalysis: digitAnalysis,
       recentCandles: recentCandles.slice(-20),
       strategy,
