@@ -163,8 +163,9 @@ Deno.serve(async (req: Request) => {
       const { data: plan, error: planError } = await db.from("subscriptions")
         .select("plan_code,status,current_period_end")
         .eq("user_id", user.id).maybeSingle();
-      const end = plan?.current_period_end ? Date.parse(plan.current_period_end) : Number.POSITIVE_INFINITY;
-      if (planError || !plan || plan.plan_code !== "pro" || plan.status !== "active" || end <= Date.now()) {
+      const end = plan?.current_period_end ? Date.parse(plan.current_period_end) : null;
+      if (planError || !plan || plan.plan_code !== "pro" || plan.status !== "active" ||
+          (end !== null && (!Number.isFinite(end) || end <= Date.now()))) {
         return reply({ error: "An active Ricom Pro subscription is required for Deriv trading." }, 403);
       }
     }
@@ -211,6 +212,7 @@ Deno.serve(async (req: Request) => {
       });
       if (error) return reply({ error: error.message.includes("daily_loss_limit")
         ? "Daily loss limit reached."
+        : error.message.includes("unresolved_trade") ? "Another order is still awaiting confirmation. Check your Deriv account before retrying."
         : error.code === "23505" ? "This trade request was already submitted. Check your Deriv account; it was not retried."
         : "This trade could not be recorded, so it was not sent." }, 409);
       try {
