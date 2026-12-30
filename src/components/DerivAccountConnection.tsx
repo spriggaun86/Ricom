@@ -18,6 +18,7 @@ type ConnectionStatus = {
   accountsLastCheckedAt?: string | null
   accountListingEnabled?: boolean
   tradeScopeRequested?: boolean
+  scopeMissing?: boolean
   tradingEnabled?: false
 }
 
@@ -53,6 +54,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         accountsLastCheckedAt: typeof data?.accountsLastCheckedAt === 'string' ? data.accountsLastCheckedAt : null,
         accountListingEnabled: data?.accountListingEnabled === true,
         tradeScopeRequested: data?.tradeScopeRequested === true,
+        scopeMissing: data?.scopeMissing === true,
         tradingEnabled: false,
       })
     } catch (error) {
@@ -102,9 +104,11 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         accountsLastCheckedAt: typeof data?.accountsLastCheckedAt === 'string' ? data.accountsLastCheckedAt : null,
         accountListingEnabled: data?.accountListingEnabled === true,
         tradeScopeRequested: data?.tradeScopeRequested === true,
+        scopeMissing: data?.scopeMissing === true,
         tradingEnabled: false,
       })
       setMessage(typeof data?.message === 'string' ? data.message : 'Deriv account connected securely.')
+      if (data?.connected === true) void loadStatus()
     }).catch(error => {
       if (active) setMessage(error instanceof Error ? error.message : 'Deriv connection failed. Start again.')
     }).finally(() => {
@@ -154,8 +158,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       <p className="billing-footnote">Authorize Ricom through Deriv. Your access token is exchanged and encrypted on the server; it is never stored in browser storage or returned to this page.</p>
       {!userId && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Sign in to Ricom to connect a Deriv account.</div>}
       {userId && !configured && <div className="deriv-connect-notice"><Activity size={17}/> OAuth setup is pending. The Deriv client ID and exact registered HTTPS callback URL have not been added to the frontend environment.</div>}
-      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Trading permission has not been requested.</span></div>}
-      {status.connected && status.accountListingEnabled === false && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Account listing and authenticated WebSocket access stay off until Ricom's demo execution controls are approved. No trading permission has been requested.</div>}
+      {status.connected && <div className="deriv-connected-banner"><CheckCircle2 size={17}/><span>Deriv authorization is stored securely. Account access is shown below; order execution remains disabled until the commercial trading safeguards are verified.</span></div>}
+      {status.connected && status.scopeMissing && <div className="deriv-connect-notice"><ShieldCheck size={17}/> Your current Deriv authorization does not include trade permission. Reconnect and approve the trade scope to list your own accounts. No orders will be placed by reconnecting.</div>}
       {!!status.accounts?.length && <div className="deriv-account-list">
         {status.accounts.map(account => <div className="deriv-account-card" key={account.account_id}>
           <div className="deriv-account-icon"><Wallet size={18}/></div>
@@ -175,7 +179,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         <a className="text-action deriv-provider-link" href="https://deriv.com" target="_blank" rel="noreferrer">Deriv <ExternalLink size={13}/></a>
       </div>
       {message && <div className="run-message deriv-connect-message" role="status" aria-live="polite"><span className="message-dot"/>{message}</div>}
-      <div className="deriv-safety-note"><ShieldCheck size={15}/><span>Account linking only. Ricom does not place orders, close contracts or enable real-money trading. Demo execution and server-side risk checks remain separate release gates.</span></div>
+      <div className="deriv-safety-note"><ShieldCheck size={15}/><span>Your Deriv token is encrypted and scoped to your Ricom user. Account listing is enabled with your consent; order execution remains disabled until per-customer trade authorization and server-side risk controls are verified.</span></div>
     </section>
   )
 }
