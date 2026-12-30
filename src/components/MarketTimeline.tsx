@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Wifi, WifiOff } from 'lucide-react'
-import { STALE_AFTER_MS, isQuoteFresh, parseTick, type Tick } from '../lib/marketFeed'
-type SymbolItem = { symbol: string; display_name: string; market: string; submarket: string; pip: number }
+import { STALE_AFTER_MS, isQuoteFresh, normalizeSymbols, parseTick, type MarketSymbol, type Tick } from '../lib/marketFeed'
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
 
 export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
-  const [symbols,setSymbols]=useState<SymbolItem[]>([])
+  const [symbols,setSymbols]=useState<MarketSymbol[]>([])
   const [symbol,setSymbol]=useState('1HZ100V')
   const [ticks,setTicks]=useState<Tick[]>([])
   const [contracts,setContracts]=useState<ContractItem[]>([])
@@ -26,7 +25,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
       socket.onopen=()=>{
         if(!alive)return
         setError('')
-        socket?.send(JSON.stringify({active_symbols:'full',req_id:1}))
+        socket?.send(JSON.stringify({active_symbols:'brief',req_id:1}))
         socket?.send(JSON.stringify({ticks_history:symbol,count:120,end:'latest',style:'ticks',req_id:2}))
         socket?.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:3}))
         socket?.send(JSON.stringify({contracts_for:symbol,req_id:4}))
@@ -37,9 +36,9 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
           const data=JSON.parse(event.data)
           if(data.error){setError(data.error.message||'Market data unavailable');return}
           if(data.msg_type==='active_symbols'){
-            const list=(data.active_symbols||[]) as SymbolItem[]
+            const list=normalizeSymbols(data.active_symbols)
             setSymbols(list)
-            if(!list.some(item=>item.symbol===symbol)){
+            if(list.length&&!list.some(item=>item.symbol===symbol)){
               const first=list.find(item=>item.market==='synthetic_index')||list.find(item=>item.market==='forex')||list[0]
               if(first)setSymbol(first.symbol)
             }
@@ -103,7 +102,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
   const marketSymbols=symbols
   const selected=symbols.find(item=>item.symbol===symbol)
   useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name})},[selected?.symbol,selected?.display_name,onMarketChange])
-  const decimals=selected && Number.isInteger(selected.pip) ? selected.pip : 2
+  const decimals=selected ? selected.decimals : 2
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER','DIGITMATCH','DIGITDIFF','DIGITOVER','DIGITUNDER','DIGITODD','DIGITEVEN'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
   return <section className="panel chart-panel market-timeline">
