@@ -821,3 +821,15 @@ button,input,select,textarea{font-family:inherit}
  .broker-direction-actions strong{font-size:11px}
  .broker-quote-values strong{font-size:12px}
 }
+
+
+/* Keep navigation reachable on mobile trading screens and long workspaces. */
+.mobile-menu-floating{display:none}
+.page-back{flex:0 0 34px;width:34px;height:34px;border:1px solid #e3e6e9;background:#fff;color:#313740;border-radius:7px}
+.page-back:hover{background:#f4f6f8;color:#111}
+@media(max-width:900px){
+  .mobile-menu-floating{display:grid;place-items:center;position:fixed;top:9px;left:10px;z-index:60;width:40px;height:40px;border:1px solid #d9dfe5;border-radius:9px;background:#fff;color:#252b33;box-shadow:0 3px 14px rgba(20,28,38,.16)}
+  .topbar-left{padding-left:38px}
+  .topbar-left .mobile-menu{display:none}
+  .page-back{flex:0 0 34px}
+}
