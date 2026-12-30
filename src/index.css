@@ -390,3 +390,18 @@ body{background:#fffaf5;color:#24201c}
   .sidebar{background:#fff!important;box-shadow:8px 0 30px rgba(50,30,15,.12)}
   .topbar{background:#fff!important}
 }
+
+/* Deriv balance sync */
+.deriv-balance-panel{display:grid;gap:13px}
+.deriv-balance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.deriv-balance-card{min-width:0;padding:14px;border:1px solid #f0dfcf;border-radius:10px;background:#fffaf5}
+.deriv-balance-card-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#76695e;font-size:9px;font-weight:800;letter-spacing:.08em}
+.deriv-account-type{padding:4px 7px;border-radius:99px;font-size:8px;letter-spacing:.04em}
+.deriv-account-type.demo{background:#fff0e3;color:#b95b1b}
+.deriv-account-type.real{background:#eff9f3;color:#23865a}
+.deriv-balance-entry{display:grid;gap:5px;padding-top:14px}
+.deriv-balance-entry strong{font:700 21px 'DM Mono',monospace;color:#24201c;overflow-wrap:anywhere}
+.deriv-balance-entry strong small{font:700 11px 'Manrope',sans-serif;color:#817467}
+.deriv-balance-entry span{font:9px 'DM Mono',monospace;color:#817467;overflow-wrap:anywhere}
+.deriv-balance-empty{padding-top:15px;color:#817467;font-size:10px;line-height:1.5}
+@media(max-width:560px){.deriv-balance-grid{grid-template-columns:1fr}.deriv-balance-entry strong{font-size:19px}}
