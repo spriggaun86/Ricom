@@ -56,3 +56,20 @@ export function closePaperPosition(wallet:PaperWallet,id:string,exitPrice:number
  const closed:ClosedPaperTrade={...position,exit:exitPrice,pnl,closedAt}
  return {...wallet,cash,positions:wallet.positions.filter(p=>p.id!==id),history:[closed,...wallet.history].slice(0,100),realized:wallet.realized+pnl}
 }
+
+export const PAPER_LIMITS={maxStake:10,maxOpenPositions:1,sessionLossLimit:25} as const
+export type OpenRejection='position_limit'|'loss_limit'|'stake_limit'|'invalid_amount'|'insufficient_cash'|'invalid_position'|'duplicate_id'
+export type OpenResult={ok:true;wallet:PaperWallet}|{ok:false;reason:OpenRejection}
+// The single place where a paper order is accepted. Every risk rule is enforced here against the wallet it is
+// given, so callers can re-run it inside a state updater and a stale UI snapshot can never bypass a limit.
+// openPnl is the current unrealized P/L of existing positions; a non-finite value fails closed.
+export function openPaperPosition(wallet:PaperWallet,position:PaperPosition,openPnl:number,limits=PAPER_LIMITS):OpenResult{
+ if(wallet.positions.length>=limits.maxOpenPositions)return{ok:false,reason:'position_limit'}
+ if(!Number.isFinite(openPnl)||wallet.realized+openPnl<=-limits.sessionLossLimit)return{ok:false,reason:'loss_limit'}
+ if(!finite(position.amount)||position.amount<=0)return{ok:false,reason:'invalid_amount'}
+ if(position.amount>limits.maxStake)return{ok:false,reason:'stake_limit'}
+ if(position.amount>wallet.cash)return{ok:false,reason:'insufficient_cash'}
+ if(normalizePosition(position)===null)return{ok:false,reason:'invalid_position'}
+ if(wallet.positions.some(p=>p.id===position.id)||wallet.history.some(t=>t.id===position.id))return{ok:false,reason:'duplicate_id'}
+ return{ok:true,wallet:{...wallet,cash:wallet.cash-position.amount,positions:[position,...wallet.positions]}}
+}
