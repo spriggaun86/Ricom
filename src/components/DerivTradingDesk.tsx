@@ -4,7 +4,7 @@ import MarketTimeline from './MarketTimeline'
 
 type Account = { id: string; mode: 'demo' | 'real'; currency: string; balance: number }
 type Trade = { id: string; mode: string; symbol: string; contract_type: string; stake: number; status: string; profit: number | null; note: string | null }
-type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; accountsLastCheckedAt?: string; problem?: string }
+type Status = { connected?: boolean; accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; accountsLastCheckedAt?: string; problem?: string }
 type Order = { accountId: string; symbol: string; stake: number; duration: number; durationUnit: 't' | 'm' }
 // A quote carries the exact order it priced, so "Buy" can never send something different.
 type Quote = { order: Order; marketName: string; live: boolean; contractType: 'CALL' | 'PUT'; payout: number; price: number; currency: string; requestId: string }
@@ -19,7 +19,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-export default function DerivTradingDesk() {
+export default function DerivTradingDesk({ onConnect }: { onConnect: () => void }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [accountId, setAccountId] = useState('')
   const [market, setMarket] = useState({ symbol: '1HZ100V', name: 'Volatility 100 (1s) Index' })
@@ -115,8 +115,13 @@ export default function DerivTradingDesk() {
           })}
         </div>
         <div className="settings-row"><span>Last sync</span><strong>{status?.accountsLastCheckedAt ? new Date(status.accountsLastCheckedAt).toLocaleTimeString() : 'Refreshing from Deriv'}</strong></div>
+        {!connected && <div className="deriv-connect-notice">
+          <strong>Deriv is not connected to this Ricom account.</strong>
+          <span>Connect and authorize your own Deriv account first. Balance sync will work after approval.</span>
+          <button className="button button-primary" onClick={onConnect}>Connect Deriv</button>
+        </div>}
         <div className="builder-actions">
-          <button className="button button-secondary" disabled={busy} onClick={() => run(refresh)}> <span>↻</span> Sync balances now</button>
+          <button className="button button-secondary" disabled={busy || !connected} onClick={() => run(refresh)}> <span>↻</span> Sync balances now</button>
         </div>
       </section>
       <section className="panel payment-panel">
