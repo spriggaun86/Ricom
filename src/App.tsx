@@ -481,7 +481,7 @@ export default function App() {
 
   const authenticate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!supabase) { setAuthMessage('Authentication is not configured yet.'); return }
+    if (!supabase) { setAuthMessage('Sign-in is temporarily unavailable. Please try again later.'); return }
     setAuthBusy(true)
     setAuthMessage('')
     try {
@@ -741,7 +741,7 @@ export default function App() {
               <DerivAccountConnection userId={session?.user?.id || null} />
               <section className="panel payment-panel">
                 <div className="panel-heading"><div><div className="panel-kicker">SECURITY</div><h2>Account protection</h2></div><ShieldCheck size={19}/></div>
-                <p className="billing-footnote">Use a unique password and keep your sign-in details private. Email verification depends on the Supabase confirmation template and configured SMTP provider.</p>
+                <p className="billing-footnote">Use a unique password and keep your sign-in details private. Email verification depends on Ricom's email delivery settings.</p>
               </section>
             </section>
           ) : (
