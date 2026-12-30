@@ -25,7 +25,16 @@ Deno.serve(async (req: Request) => {
     const anon = Deno.env.get("SUPABASE_ANON_KEY");
     const clientId = Deno.env.get("DERIV_OAUTH_CLIENT_ID");
     const redirectUri = Deno.env.get("DERIV_OAUTH_REDIRECT_URI");
-    if (!url || !anon || !clientId || !redirectUri) return new Response(JSON.stringify({ error: "Deriv OAuth is not configured on the server." }), { status: 503, headers });
+    const missing = [
+      !url && "SUPABASE_URL",
+      !anon && "SUPABASE_ANON_KEY",
+      !clientId && "DERIV_OAUTH_CLIENT_ID",
+      !redirectUri && "DERIV_OAUTH_REDIRECT_URI",
+    ].filter(Boolean);
+    if (missing.length) {
+      console.error("Deriv OAuth configuration missing environment variables", missing);
+      return new Response(JSON.stringify({ error: "Deriv OAuth server configuration is incomplete. Missing: " + missing.join(", ") }), { status: 503, headers });
+    }
     const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } });
     const { data: { user }, error } = await auth.auth.getUser(authorization.slice(7));
     if (error || !user) return new Response(JSON.stringify({ error: "Your Ricom session is invalid or expired." }), { status: 401, headers });
