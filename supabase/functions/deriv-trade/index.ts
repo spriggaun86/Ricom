@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     if (!authorization.startsWith("Bearer ")) return reply({ error: "Sign in first." }, 401);
     const supabaseUrl = env("SUPABASE_URL"), anonKey = env("SUPABASE_ANON_KEY");
     const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY"), encryptionKey = env("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
-    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey || !env("DERIV_OAUTH_CLIENT_ID")) return reply({ error: "Customer Deriv authorization is not configured." }, 503);
+    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey || !env("DERIV_OAUTH_CLIENT_ID")) return reply({ error: "Deriv trading is temporarily unavailable. Please try again later." }, 503);
     let key: Uint8Array | null = null;
     try { key = decodeKey(encryptionKey); } catch { /* reported below */ }
     if (key?.length !== 32) {
