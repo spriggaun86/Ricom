@@ -18,6 +18,50 @@ async function derivCall<T>(body: Record<string, unknown>): Promise<T> {
 
 function directionLabel(direction: Direction) { return direction === 'CALL' ? 'HIGHER · RISE' : 'LOWER · FALL' }
 
+type ImportedBot = { name: string; symbol: string; stake: number; duration: number; barrier: number; confirmations: number; pairedOrders: boolean; warnings: string[] }
+
+function parseDerivBotXml(xml: string, fileName: string): ImportedBot {
+  if (!xml.trim() || xml.length > 1_000_000) throw new Error('XML file is empty or larger than the 1 MB import limit.')
+  const doc = new DOMParser().parseFromString(xml, 'application/xml')
+  if (doc.querySelector('parsererror')) throw new Error('This file is not valid Blockly XML.')
+  const blocks = Array.from(doc.getElementsByTagName('block'))
+  const hasType = (type: string) => blocks.some(block => block.getAttribute('type') === type)
+  if (!hasType('trade_definition') || !hasType('before_purchase') || !hasType('after_purchase')) {
+    throw new Error('This XML is missing the Deriv Bot trade, before-purchase or after-purchase structure.')
+  }
+  const readNumber = (variableName: string, fallback: number) => {
+    const assignments = blocks.filter(block => block.getAttribute('type') === 'variables_set')
+    for (const assignment of assignments) {
+      const variable = assignment.querySelector('field[name="VAR"]')
+      if (variable?.textContent?.trim() !== variableName) continue
+      const number = assignment.querySelector('value block[type="math_number"] field[name="NUM"]')
+      const value = Number(number?.textContent)
+      if (Number.isFinite(value)) return value
+    }
+    return fallback
+  }
+  const symbolField = Array.from(doc.getElementsByTagName('field')).find(field => field.getAttribute('name') === 'SYMBOL_LIST')
+  const symbol = symbolField?.textContent?.trim() || 'Use selected Ricom market'
+  const stake = readNumber('Stake per trade', 0.35)
+  const duration = readNumber('Duration (ticks)', 5)
+  const barrier = readNumber('Pair barrier offset', 1)
+  const confirmations = readNumber('Required Confirmation', 1)
+  if (stake < 0.35 || stake > 100 || duration < 1 || duration > 60 || barrier <= 0 || barrier > 100 || confirmations < 1 || confirmations > 10) {
+    throw new Error('The XML contains stake, duration, barrier or confirmation values outside Ricom’s supported safety limits.')
+  }
+  const pairedOrders = blocks.filter(block => block.getAttribute('type') === 'purchase').length > 1
+  const warnings: string[] = []
+  if (pairedOrders) warnings.push('Your XML requests both CALL and PUT after a confirmation. Ricom imports the signal rule but runs one directional demo contract per confirmed streak to avoid automatically opening opposing contracts.')
+  const badPreviousAssignment = blocks.some(block => {
+    if (block.getAttribute('type') !== 'variables_set') return false
+    const variable = block.querySelector('field[name="VAR"]')?.textContent?.trim()
+    const nested = block.querySelector('value block[type="variables_get"] field[name="VAR"]')?.textContent?.trim()
+    return variable === 'Previous Tick' && nested === 'HL PRO Signal'
+  })
+  if (badPreviousAssignment) warnings.push('The source XML appears to assign the text signal to “Previous Tick” in a later branch. Ricom’s runner compares numeric tick prices directly and does not carry that XML assignment bug across.')
+  return { name: fileName.replace(/\\.xml$/i, '') || 'Imported Deriv bot', symbol, stake, duration, barrier, confirmations, pairedOrders, warnings }
+}
+
 export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSymbol, feedFresh, hasProAccess, isAdmin }: {
   ticks: number[]; tickRevision: number; marketName: string; marketSymbol: string; feedFresh: boolean; hasProAccess: boolean; isAdmin: boolean
 }) {
@@ -27,6 +71,8 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
   const [barrierOffset, setBarrierOffset] = useState('1')
   const [duration, setDuration] = useState('5')
   const [confirmations, setConfirmations] = useState('1')
+  const [importedBot, setImportedBot] = useState<ImportedBot | null>(null)
+  const [importMessage, setImportMessage] = useState('Choose a Deriv Bot XML file to import its supported settings.')
   const [maxTrades, setMaxTrades] = useState('5')
   const [maxLoss, setMaxLoss] = useState('3')
   const [running, setRunning] = useState(false)
@@ -45,6 +91,25 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
   const runActive = useRef(false)
   const tradedThisStreak = useRef(false)
   const mounted = useRef(true)
+
+  const importXmlFile = async (file?: File) => {
+    if (!file) return
+    try {
+      if (!file.name.toLowerCase().endsWith('.xml')) throw new Error('Select a .xml Deriv Bot file.')
+      const parsed = parseDerivBotXml(await file.text(), file.name)
+      setImportedBot(parsed)
+      setStake(String(parsed.stake))
+      setDuration(String(parsed.duration))
+      setBarrierOffset(String(parsed.barrier))
+      setConfirmations(String(parsed.confirmations))
+      setImportMessage('Imported ' + file.name + '. Review the settings, then start the demo runner.')
+      setLastSignal('IMPORTED · READY TO REVIEW')
+      addLog('info', 'Imported ' + file.name + ' · ' + parsed.symbol + ' · stake ' + parsed.stake + ' · ' + parsed.duration + ' ticks.')
+    } catch (error) {
+      setImportedBot(null)
+      setImportMessage(error instanceof Error ? error.message : 'Could not import this XML file.')
+    }
+  }
 
   const addLog = useCallback((kind: JournalItem['kind'], text: string) => {
     setJournal(current => [{ id: crypto.randomUUID(), time: new Date().toLocaleTimeString(), kind, message: text }, ...current].slice(0, 30))
@@ -76,8 +141,9 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     Number.isFinite(Number(maxLoss)) && Number(maxLoss) > 0 && Number.isFinite(Number(barrierOffset)) && Number(barrierOffset) > 0 && Number(barrierOffset) <= 100
   const maxStake = status?.maxStake ?? 0
   const stakeAllowed = Number(stake) <= maxStake
+  const importedSymbolMatches = !importedBot || !/^[A-Za-z0-9_]+$/.test(importedBot.symbol) || importedBot.symbol === marketSymbol
   const canStart = hasProAccess && Boolean(demoAccount) && status?.tradingOn === true && feedFresh && ticks.length >= 2 &&
-    validSettings && stakeAllowed && !busy
+    validSettings && stakeAllowed && importedSymbolMatches && !busy
 
   const marketStats = useMemo(() => {
     const sample = ticks.filter(Number.isFinite).slice(-100)
@@ -182,7 +248,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
 
   const start = () => {
     if (!canStart) {
-      setMessage(!hasProAccess ? 'An active Pro plan or administrator access is required.' : !demoAccount ? 'No Deriv demo account found. Connect a demo account in Settings.' : !feedFresh ? 'Waiting for a fresh Deriv tick feed.' : !stakeAllowed ? 'Stake is above Ricom’s server-enforced maximum of ' + maxStake + '.' : 'Check the bot settings and Deriv trading availability.')
+      setMessage(!hasProAccess ? 'An active Pro plan or administrator access is required.' : !demoAccount ? 'No Deriv demo account found. Connect a demo account in Settings.' : !feedFresh ? 'Waiting for a fresh Deriv tick feed.' : !stakeAllowed ? 'Stake is above Ricom’s server-enforced maximum of ' + maxStake + '.' : !importedSymbolMatches ? 'Imported bot market ' + importedBot?.symbol + ' does not match the selected feed ' + marketSymbol + '. Switch to the imported market before starting.' : 'Check the bot settings and Deriv trading availability.')
       return
     }
     runActive.current = true
@@ -212,6 +278,12 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
       <div className="hlpro-main-grid">
         <div className="hlpro-config">
           <div className="hlpro-section-title"><span>01 / STRATEGY PARAMETERS</span><small>HL PRO SIGNAL MODEL</small></div>
+          <section className="hlpro-import-card">
+            <div><strong>IMPORT DERIV BOT XML</strong><small>Load a Blockly / Deriv Bot file and map its supported settings into Ricom’s demo runner.</small></div>
+            <label className="hlpro-import-button">Choose XML file<input type="file" accept=".xml,application/xml,text/xml" onChange={event => { void importXmlFile(event.target.files?.[0]); event.currentTarget.value = '' }}/></label>
+            <p className="hlpro-import-message" role="status">{importMessage}</p>
+            {importedBot && <div className="hlpro-import-summary"><strong>{importedBot.name}</strong><span>Source market: {importedBot.symbol}</span><span>{importedBot.stake} stake · {importedBot.duration} ticks · +{importedBot.barrier} barrier · {importedBot.confirmations} confirmation(s)</span>{importedBot.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</div>}
+          </section>
           <div className="hlpro-fields">
             <label>STAKE PER CONTRACT <div className="hlpro-input"><span>{demoAccount?.currency || 'USD'}</span><input type="number" min="0.35" max={maxStake || 100} step="0.01" value={stake} onChange={e => setStake(e.target.value)} /></div></label>
             <label>CONTRACT DURATION <div className="hlpro-input"><input type="number" min="1" max="60" step="1" value={duration} onChange={e => setDuration(e.target.value)}/><span>ticks</span></div></label>
