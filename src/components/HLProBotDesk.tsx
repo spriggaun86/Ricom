@@ -103,7 +103,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
     addLog('info', reason)
   }, [addLog])
 
-  const placeDemoContract = useCallback(async (direction: Direction, tick: number) => {
+  const placeDemoContract = useCallback(async (direction: Direction) => {
     if (!demoAccount || inFlight.current) return
     inFlight.current = true
     setBusy(true)
@@ -160,7 +160,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
     if (sessionPnl <= -Math.abs(Number(maxLoss))) { stop('Session loss limit reached. Automation stopped.'); return }
     if (Number(stake) > maxStake) { stop('Stake exceeds the server-enforced maximum. Automation stopped.'); return }
     tradedThisStreak.current = true
-    void placeDemoContract(direction, tick)
+    void placeDemoContract(direction)
   }, [running, hasProAccess, feedFresh, status?.tradingOn, demoAccount, ticks, marketStats.count, confirmations, sessionTrades, maxTrades, sessionPnl, maxLoss, stake, maxStake, placeDemoContract, stop])
 
   const start = () => {
