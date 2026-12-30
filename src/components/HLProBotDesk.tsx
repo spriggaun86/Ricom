@@ -39,6 +39,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
   const [streak, setStreak] = useState({ direction: 'flat', count: 0 })
   const processedTick = useRef<number>(0)
   const lastObservedDirection = useRef<'up' | 'down' | 'flat'>('flat')
+  const lastStreakCount = useRef(0)
   const baselinePnl = useRef(0)
   const inFlight = useRef(false)
   const runActive = useRef(false)
@@ -167,8 +168,9 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
       return
     }
     const observedDirection = tick > previous ? 'up' : 'down'
-    if (lastObservedDirection.current !== observedDirection) tradedThisStreak.current = false
+    if (lastObservedDirection.current !== observedDirection || marketStats.count < lastStreakCount.current) tradedThisStreak.current = false
     lastObservedDirection.current = observedDirection
+    lastStreakCount.current = marketStats.count
     const direction: Direction = observedDirection === 'up' ? 'CALL' : 'PUT'
     const count = marketStats.count
     if (count < Number(confirmations)) {
@@ -191,6 +193,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     runActive.current = true
     processedTick.current = tickRevision
     lastObservedDirection.current = 'flat'
+    lastStreakCount.current = 0
     tradedThisStreak.current = false
     baselinePnl.current = (status?.trades || []).filter(t => t.mode === 'demo' && t.status === 'settled').reduce((sum, trade) => sum + Number(trade.profit || 0), 0)
     setSessionTrades(0)
@@ -230,7 +233,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
           <div className="hlpro-section-title"><span>02 / LIVE SIGNAL MONITOR</span><small>{marketName}</small></div>
           <div className="hlpro-signal"><span>CURRENT SIGNAL</span><strong>{lastSignal}</strong><small>{streak.count} consecutive {streak.direction} tick changes · {marketStats.sample} tick sample</small></div>
           <div className="hlpro-stats"><div><span><TrendingUp size={14}/> RISING TICKS</span><strong>{marketStats.up}</strong><small>{upPct.toFixed(1)}% of changes</small></div><div><span><TrendingDown size={14}/> FALLING TICKS</span><strong>{marketStats.down}</strong><small>{downPct.toFixed(1)}% of changes</small></div></div>
-          <div className="hlpro-market-readout"><div><span>LAST QUOTE</span><strong>{latest === null ? '—' : latest.toFixed(5)}</strong></div><div><span>FLAT TICKS</span><strong>{marketStats.flat}</strong></div><div><span>SESSION CONTRACTS</span><strong>{sessionTrades} / {Number(maxTrades) * 2}</strong></div><div><span>SETTLED DEMO P/L</span><strong className={sessionPnl >= 0 ? 'hlpro-live' : 'hlpro-warn'}>{sessionPnl.toFixed(2)} {demoAccount?.currency || ''}</strong></div></div>
+          <div className="hlpro-market-readout"><div><span>LAST QUOTE</span><strong>{latest === null ? '—' : latest.toFixed(5)}</strong></div><div><span>FLAT TICKS</span><strong>{marketStats.flat}</strong></div><div><span>SESSION CONTRACTS</span><strong>{sessionTrades} / {Number(maxTrades) * 2}</strong></div><div><span>DAILY EXPOSURE CAP</span><strong>{status?.maxDailyLoss ?? '—'} {demoAccount?.currency || ''}</strong></div><div><span>SETTLED DEMO P/L</span><strong className={sessionPnl >= 0 ? 'hlpro-live' : 'hlpro-warn'}>{sessionPnl.toFixed(2)} {demoAccount?.currency || ''}</strong></div></div>
         </aside>
       </div>
       <section className="hlpro-journal"><div className="hlpro-section-title"><span>03 / EXECUTION JOURNAL</span><small>DERIV RESPONSE LOG</small></div>{journal.length ? journal.map(item => <div className={'hlpro-log ' + item.kind} key={item.id}><time>{item.time}</time><span>{item.kind.toUpperCase()}</span><p>{item.message}</p></div>) : <div className="hlpro-empty"><Activity size={18}/> Waiting for bot activity. Start the demo bot to see live analysis and execution events.</div>}</section>
