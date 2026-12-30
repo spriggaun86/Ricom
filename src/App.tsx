@@ -160,7 +160,9 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    // INITIAL_SESSION is emitted by supabase-js after its persisted session is loaded.
+    // Using one source of truth avoids a late getSession() promise overwriting a newer
+    // SIGNED_IN / TOKEN_REFRESHED event with a stale null session.
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next)
       // Arriving from a password-reset email: ask for the new password.
@@ -536,7 +538,17 @@ export default function App() {
       setPassword('')
       setAuthMessage('We sent a six-digit confirmation code to your email. Enter it here to activate your account.')
     } catch (error) {
-      setAuthMessage('Authentication failed. Please check your details and try again.')
+      const authError = error && typeof error === 'object' ? error as { message?: string; code?: string; status?: number } : {}
+      const message = (authError.message || '').toLowerCase()
+      if (message.includes('failed to fetch') || message.includes('networkerror') || message.includes('load failed')) {
+        setAuthMessage('Ricom could not reach its sign-in service. Check your connection and try again. Your account and saved data are safe.')
+      } else if (authError.code === 'invalid_credentials' || message.includes('invalid login credentials')) {
+        setAuthMessage('Email or password is incorrect. Check both and try again.')
+      } else if (authError.status === 429) {
+        setAuthMessage('Too many sign-in attempts. Wait a few minutes and try again.')
+      } else {
+        setAuthMessage('Authentication could not be completed. Please try again.')
+      }
     } finally {
       setAuthBusy(false)
     }
