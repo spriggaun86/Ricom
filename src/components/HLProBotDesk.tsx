@@ -67,7 +67,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
   const validSettings = Number.isFinite(Number(stake)) && Number(stake) >= 0.35 &&
     Number.isInteger(Number(duration)) && Number(duration) >= 1 && Number(duration) <= 60 &&
     Number.isInteger(Number(confirmations)) && Number(confirmations) >= 1 && Number(confirmations) <= 10 &&
-    Number.isInteger(Number(maxTrades)) && Number(maxTrades) >= 1 && Number(maxTrades) <= 100 &&
+    Number.isInteger(Number(maxTrades)) && Number(maxTrades) >= 1 && Number(maxTrades) <= 20 &&
     Number.isFinite(Number(maxLoss)) && Number(maxLoss) > 0
   const maxStake = status?.maxStake ?? 0
   const stakeAllowed = Number(stake) <= maxStake
@@ -196,7 +196,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
             <label>STAKE PER CONTRACT <div className="hlpro-input"><span>{demoAccount?.currency || 'USD'}</span><input type="number" min="0.35" max={maxStake || 100} step="0.01" value={stake} onChange={e => setStake(e.target.value)} /></div></label>
             <label>CONTRACT DURATION <div className="hlpro-input"><input type="number" min="1" max="60" step="1" value={duration} onChange={e => setDuration(e.target.value)}/><span>ticks</span></div></label>
             <label>REQUIRED CONFIRMATION <div className="hlpro-input"><input type="number" min="1" max="10" step="1" value={confirmations} onChange={e => setConfirmations(e.target.value)}/><span>ticks</span></div></label>
-            <label>MAX CONTRACTS / SESSION <div className="hlpro-input"><input type="number" min="1" max="100" step="1" value={maxTrades} onChange={e => setMaxTrades(e.target.value)}/><span>orders</span></div></label>
+            <label>MAX CONTRACTS / SESSION <div className="hlpro-input"><input type="number" min="1" max="20" step="1" value={maxTrades} onChange={e => setMaxTrades(e.target.value)}/><span>orders</span></div></label>
             <label>SESSION LOSS STOP <div className="hlpro-input"><span>{demoAccount?.currency || 'USD'}</span><input type="number" min="0.01" step="0.01" value={maxLoss} onChange={e => setMaxLoss(e.target.value)}/></div></label>
           </div>
           <div className="hlpro-risk"><ShieldCheck size={16}/><p>Demo-only automation. Ricom’s server still enforces account permissions, maximum stake, daily loss limits and one-time order IDs. Stop the bot at any time. No profit is guaranteed.</p></div>
