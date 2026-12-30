@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
     const { data: { user }, error: authError } = await auth.auth.getUser(authorization.slice(7));
     if (authError || !user) return json({ error: "Your Ricom session is invalid or expired." }, headers, 401);
 
-    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const admin = createClient(url!, service!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: row, error } = await admin.from("deriv_oauth_vault")
       .select("encrypted_access_token,encryption_iv,token_expires_at,accounts,accounts_last_checked_at")
       .eq("user_id", user.id).maybeSingle();
