@@ -81,7 +81,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       } else {
         setConfigError('')
       }
-    }).catch(error => {
+    }).catch(() => {
       if (active) setConfigError('Deriv authorization is temporarily unavailable. Please try again later.')
     })
     return () => { active = false }
@@ -128,7 +128,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       })
       setMessage(typeof data?.message === 'string' ? data.message : 'Deriv account connected securely.')
       if (data?.connected === true) void loadStatus()
-    }).catch(error => {
+    }).catch(() => {
       if (active) setMessage('Deriv connection could not be completed. Please try again.')
     }).finally(() => { if (active) setConnecting(false) })
     return () => { active = false }
