@@ -600,6 +600,14 @@ export default function App() {
       mode: assistantUsesLiveFeed ? 'live' : 'demo',
       market: assistantUsesLiveFeed ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
       marketSymbol: assistantUsesLiveFeed ? selectedMarket.symbol : 'SAMPLE',
+      currentWorkspace: activeTab,
+      currentRunSummary: lastRunReport
+        ? `${lastRunReport.summary} | signal=${lastRunReport.signal} | rule observations=${lastRunReport.observations} | candles=${lastRunReport.candles} | triggers=${lastRunReport.signals} | resolved=${lastRunReport.resolved} | favorable=${lastRunReport.favorable} | follow-through=${lastRunReport.percent}% | sample quality=${lastRunReport.quality} | indicator=${lastRunReport.indicator}`
+        : 'No completed local strategy run is currently available.',
+      recentTests: tests.slice(0, 8).map(test => ({
+        ruleType: test.ruleType, result: test.result, followThrough: test.directionalPercent,
+        resolved: test.resolvedSignals, market: test.marketSymbol, mode: test.sourceMode,
+      })),
       marketDataStatus: assistantUsesLiveFeed
         ? (quoteFresh
           ? 'Deriv public market feed selected; fresh live ticks are arriving, but this request does not include an independently verified quote timestamp.'
