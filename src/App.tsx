@@ -284,7 +284,7 @@ export default function App() {
   const resolvedSignals = tests.reduce((sum, test) => sum + test.resolvedSignals, 0)
   const favorableSignals = tests.reduce((sum, test) => sum + test.favorableSignals, 0)
   const followThrough = resolvedSignals ? Math.round(favorableSignals / resolvedSignals * 100) : null
-  const activeSubscription = subscription?.status === 'active' &&
+  const activeSubscription = subscription?.plan_code === 'pro' && subscription?.status === 'active' &&
     (!subscription.current_period_end || Date.parse(subscription.current_period_end) > Date.now())
   const hasProAccess = isAdmin || activeSubscription
   const nav = [
