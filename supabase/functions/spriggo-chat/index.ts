@@ -72,7 +72,8 @@ Deno.serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const groqKey = Deno.env.get("GROQ_API_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey || !groqKey) {
-      return json({ error: "Spriggo AI is not fully configured. Ask an administrator to check its server secrets." }, headers, 503);
+      console.error("Spriggo server configuration is incomplete");
+      return json({ error: "Spriggo is temporarily unavailable. Please try again later." }, headers, 503);
     }
 
     const token = authorization.slice(7);

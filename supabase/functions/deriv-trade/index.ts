@@ -30,7 +30,7 @@ async function rest(token: string, url: string, method = "GET"): Promise<Json> {
   if (!res.ok) {
     const detail = (await res.json().catch(() => null))?.errors?.[0]?.message;
     if (res.status === 401 || res.status === 403) throw new Refused("Your Deriv authorization is expired or missing trade permission. Reconnect your Deriv account and approve trading access.");
-    throw new Refused("Deriv refused the request (" + res.status + (detail ? ": " + String(detail).slice(0, 160) : "") + ").");
+    throw new Refused("Deriv could not complete the request. Check your account and try again.");
   }
   return await res.json();
 }
@@ -94,12 +94,12 @@ Deno.serve(async (req: Request) => {
     if (!authorization.startsWith("Bearer ")) return reply({ error: "Sign in first." }, 401);
     const supabaseUrl = env("SUPABASE_URL"), anonKey = env("SUPABASE_ANON_KEY");
     const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY"), encryptionKey = env("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
-    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey || !env("DERIV_OAUTH_CLIENT_ID")) return reply({ error: "Customer Deriv authorization is not configured." }, 503);
+    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey || !env("DERIV_OAUTH_CLIENT_ID")) return reply({ error: "Deriv trading is temporarily unavailable. Please try again later." }, 503);
     let key: Uint8Array | null = null;
     try { key = decodeKey(encryptionKey); } catch { /* reported below */ }
     if (key?.length !== 32) {
       console.error("Deriv token encryption key is not a Base64-encoded 32-byte key");
-      return reply({ error: "Replace the RICOM_DERIV_TOKEN_ENCRYPTION_KEY secret with a Base64-encoded 32-byte key." }, 503);
+      return reply({ error: "Deriv trading is temporarily unavailable. Please contact support." }, 503);
     }
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
     try {
       list = await accounts(token);
     } catch (error) {
-      return reply({ error: error instanceof Refused ? error.message : "Could not verify your Deriv accounts." }, 403);
+      return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
     }
 
     if (input.action === "status") {
@@ -235,15 +235,15 @@ Deno.serve(async (req: Request) => {
         const rejected = cause instanceof Refused;
         await db.from("deriv_trades").update({
           status: rejected ? "rejected" : "unknown",
-          note: rejected ? cause.message.slice(0, 200) : "Check this trade in Deriv",
+          note: rejected ? "Deriv rejected the order. Review your account before retrying." : "Check this trade in Deriv",
         }).eq("id", tradeId).eq("user_id", user.id);
-        return reply({ error: rejected ? cause.message : "No reply from Deriv. Check your Deriv account before trading again." }, 502);
+        return reply({ error: rejected ? "Deriv did not accept this order. Review your account and quote before retrying." : "No confirmation was received from Deriv. Check your Deriv account before trading again." }, 502);
       }
     } finally { socket.close(); }
   } catch (error) {
     if (error instanceof Refused) {
       console.warn("deriv-trade refused:", error.message);
-      return reply({ error: error.message }, 502);
+      return reply({ error: "Deriv did not accept the request. Review your account and try again." }, 502);
     }
     console.error("deriv-trade failed", error instanceof Error ? error.name : "unknown");
     return reply({ error: "Deriv trading request failed." }, 500);

@@ -44,7 +44,7 @@ export default function SafeDisconnectPanel({
         .maybeSingle()
       if (readError) {
         // Fail closed: if the server state cannot be confirmed, do not leave a previously active state unblocked.
-        setError(`Could not confirm protection status: ${readError.message}. New paper entries remain blocked.`)
+        setError('Could not confirm account protection status. New paper entries remain blocked until the connection is restored.')
         onBlockedChange(true)
         return
       }
@@ -135,14 +135,14 @@ export default function SafeDisconnectPanel({
           p_max_open_positions: 1,
           p_heartbeat_interval_seconds: 15,
         })
-        if (startError) setError(startError.message)
+        if (startError) setError('Could not start account protection. Please try again.')
       } else {
         const fn = action === 'pause' ? 'ricom_protection_pause' : action === 'resume' ? 'ricom_protection_resume' : 'ricom_protection_stop'
         const args = action === 'pause'
           ? { p_session_id: record?.id, p_reason: 'Customer paused the demo session.' }
           : { p_session_id: record?.id }
         const { data, error: actionError } = await supabase.rpc(fn, args)
-        if (actionError) setError(actionError.message)
+        if (actionError) setError('Could not update account protection. Please try again.')
         else if (data !== true) setError('The session state changed on the server. Refresh and review it before continuing.')
       }
       await refresh()

@@ -10,12 +10,9 @@ type Order = { accountId: string; symbol: string; stake: number; duration: numbe
 type Quote = { order: Order; marketName: string; live: boolean; contractType: 'CALL' | 'PUT'; payout: number; price: number; currency: string; requestId: string }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
-  if (!supabase) throw new Error('Supabase is not configured.')
+  if (!supabase) throw new Error('This service is temporarily unavailable. Please try again later.')
   const { data, error } = await supabase.functions.invoke('deriv-trade', { body })
-  if (error) {
-    const detail = await (error as { context?: Response }).context?.json?.().catch(() => null)
-    throw new Error(detail?.error || 'Request failed. Check your Deriv account before retrying.')
-  }
+  if (error) throw new Error('Deriv is temporarily unavailable. Check your connection and try again.')
   return data as T
 }
 
@@ -60,8 +57,8 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
   const account = status?.accounts.find((a) => a.id === accountId)
   const live = account?.mode === 'real'
   const blocked = !status ? ''
-    : !status.tradingOn ? 'Trading is switched off. In Supabase, set the DERIV_TRADING_ENABLED secret to true.'
-    : live && !status.liveOn ? 'Live is switched off. In Supabase, set the DERIV_LIVE_ENABLED secret to true.'
+    : !status.tradingOn ? 'Trading is temporarily unavailable. Please try again later.'
+    : live && !status.liveOn ? 'Live trading is currently unavailable. Please try again later.'
     : ''
   const connected = Boolean(status && !status.problem && status.accounts.length)
   const badge = !connected ? (busy && !status ? 'CONNECTING' : 'NOT CONNECTED') : blocked ? 'OFF' : live ? 'LIVE · REAL MONEY' : 'DEMO'

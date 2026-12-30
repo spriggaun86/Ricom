@@ -246,7 +246,7 @@ export default function App() {
       .maybeSingle()
       .then(({ data, error }) => {
         if (!alive) return
-        if (error) setRunMessage(`Could not load subscription status: ${error.message}`)
+        if (error) setRunMessage(`Could not load subscription status: Please try again.`)
         setSubscription(data || null)
         setSubscriptionLoading(false)
       })
@@ -267,7 +267,7 @@ export default function App() {
     const loadTests = async () => {
       const { data, error } = await client.from('strategy_rule_tests').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
       if (!alive) return
-      if (error) { setRunMessage(`Could not load test history: ${error.message}`); return }
+      if (error) { setRunMessage(`Could not load test history: Please try again.`); return }
       setHistoryHasMore((data || []).length === 100)
       setHistoryCursor(data?.length ? { createdAt: data[data.length - 1].created_at, id: data[data.length - 1].id } : null)
       setTests((data || []).map((row: any) => ({ id: row.id, strategyName: row.strategy_name || 'Legacy test', ruleType: (row.rule_type || 'ema-cross') as CandleRule, marketSymbol: row.market_symbol || '—', sourceMode: row.source_mode === 'live' ? 'live' : 'demo', direction: row.direction, threshold: row.threshold, result: row.result, directionalPercent: row.matching_percent, movesChecked: row.moves_checked, time: new Date(row.created_at).toLocaleString(), createdAt: row.created_at, tickValues: row.tick_values, evaluatedSignals: row.evaluated_signals || 0, resolvedSignals: row.resolved_signals || 0, favorableSignals: row.favorable_signals || 0 })))
@@ -276,7 +276,7 @@ export default function App() {
     const load = async () => {
       const { data, error } = await client.from('strategies').select('*').order('updated_at', { ascending: false })
       if (!alive) return
-      if (error) { setRunMessage(`Could not load saved strategies: ${error.message}`); return }
+      if (error) { setRunMessage(`Could not load saved strategies: Please try again.`); return }
       if (data?.length) {
         const mapped = data.map((row: any) => ({ ...starter, ...row.config, id: row.id, name: row.name, market: row.market || 'Synthetic demo market' })) as Strategy[]
         setStrategies(mapped)
@@ -331,13 +331,13 @@ export default function App() {
       const result = strategy.id !== 'draft' && !strategy.id.startsWith('local-')
         ? await supabase.from('strategies').update(payload).eq('id', strategy.id).select().single()
         : await supabase.from('strategies').insert(payload).select().single()
-      if (result.error) { setRunMessage(`Could not save strategy: ${result.error.message}`); return }
+      if (result.error) { setRunMessage(`Could not save strategy: Please try again.`); return }
       const saved = { ...strategy, id: result.data.id }
       setStrategy(saved)
       setStrategies(current => [saved, ...current.filter(item => item.id !== saved.id)])
       setRunMessage('Strategy saved to your account.')
     } catch (error) {
-      setRunMessage(error instanceof Error ? `Could not save strategy: ${error.message}` : 'Could not save strategy. Check your connection and try again.')
+      setRunMessage(error instanceof Error ? `Could not save strategy: Please try again.` : 'Could not save strategy. Check your connection and try again.')
     }
     return
   }
@@ -353,12 +353,12 @@ export default function App() {
     if (!supabase || !session?.user) return
     try {
       const { error } = await supabase.from('strategies').delete().eq('id', item.id).eq('user_id', session.user.id)
-      if (error) { setRunMessage(`Could not delete strategy: ${error.message}`); return }
+      if (error) { setRunMessage(`Could not delete strategy: Please try again.`); return }
       setStrategies(current => current.filter(strategyItem => strategyItem.id !== item.id))
       if (strategy.id === item.id) setStrategy(starter)
       setRunMessage('Strategy deleted from your account.')
     } catch (error) {
-      setRunMessage(error instanceof Error ? `Could not delete strategy: ${error.message}` : 'Could not delete strategy. Check your connection and try again.')
+      setRunMessage(error instanceof Error ? `Could not delete strategy: Please try again.` : 'Could not delete strategy. Check your connection and try again.')
     }
   }
 
@@ -420,9 +420,9 @@ export default function App() {
           resolved_signals: record.resolvedSignals,
           favorable_signals: record.favorableSignals,
         })
-        if (error) { setRunMessage(`Test calculated, but could not save it: ${error.message}`); setRunning(false); return }
+        if (error) { setRunMessage(`Test calculated, but could not save it: Please try again.`); setRunning(false); return }
       } catch (error) {
-        setRunMessage(error instanceof Error ? `Could not save test history: ${error.message}` : 'Could not save test history. Try again.')
+        setRunMessage(error instanceof Error ? `Could not save test history: Please try again.` : 'Could not save test history. Try again.')
         setRunning(false)
         return
       }
@@ -463,7 +463,7 @@ export default function App() {
       .or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`)
       .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100)
     if (error) {
-      setRunMessage(`Could not load older test history: ${error.message}`)
+      setRunMessage(`Could not load older test history: Please try again.`)
     } else {
       const older = (data || []).map((row: any) => ({
         id: row.id, strategyName: row.strategy_name || 'Legacy test', ruleType: (row.rule_type || 'ema-cross') as CandleRule, marketSymbol: row.market_symbol || '—', sourceMode: row.source_mode === 'live' ? 'live' : 'demo', direction: row.direction, threshold: row.threshold, result: row.result,
@@ -481,7 +481,7 @@ export default function App() {
 
   const authenticate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!supabase) { setAuthMessage('Authentication is not configured yet.'); return }
+    if (!supabase) { setAuthMessage('Sign-in is temporarily unavailable. Please try again later.'); return }
     setAuthBusy(true)
     setAuthMessage('')
     try {
@@ -530,7 +530,7 @@ export default function App() {
       setPassword('')
       setAuthMessage('We sent a six-digit confirmation code to your email. Enter it here to activate your account.')
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'Authentication failed. Please try again.')
+      setAuthMessage('Authentication failed. Please check your details and try again.')
     } finally {
       setAuthBusy(false)
     }
@@ -544,7 +544,7 @@ export default function App() {
       if (error) throw error
       setAuthMessage('A new confirmation code has been sent. Check your inbox and spam folder.')
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'Could not resend the code. Please wait and try again.')
+      setAuthMessage('Could not resend the code. Please wait and try again.')
     } finally {
       setAuthBusy(false)
     }
@@ -557,12 +557,12 @@ export default function App() {
   const signOut = async () => {
     try {
       const { error } = await supabase?.auth.signOut() || {}
-      if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }
+      if (error) { setRunMessage(`Could not sign out: Please try again.`); return }
       setSession(null)
       setAuthOpen(false)
       setRunMessage('Signed out. Account data is no longer shown.')
     } catch (error) {
-      setRunMessage(error instanceof Error ? `Could not sign out: ${error.message}` : 'Could not sign out. Check your connection and try again.')
+      setRunMessage(error instanceof Error ? `Could not sign out: Please try again.` : 'Could not sign out. Check your connection and try again.')
     }
   }
 
@@ -609,7 +609,7 @@ export default function App() {
         body: { message, history, context },
       })
       if (error || data?.error) {
-        setAssistantMessages(current => [...current, { role: 'assistant', content: data?.error || error?.message || 'Spriggo AI could not respond. Try again.' }])
+        setAssistantMessages(current => [...current, { role: 'assistant', content: 'Spriggo AI is temporarily unavailable. Please try again.' }])
       } else if (typeof data?.answer === 'string' && data.answer.trim()) {
         setAssistantMessages(current => [...current, { role: 'assistant', content: data.answer.trim() }])
       } else {
@@ -730,7 +730,7 @@ export default function App() {
               <section className="panel payment-panel">
                 <div className="panel-heading"><div><div className="panel-kicker">ACCOUNT PREFERENCES</div><h2>Workspace settings</h2></div><Settings2 size={19}/></div>
                 <div className="settings-row"><span>Signed-in account</span><strong>{session?.user?.email || 'Guest session'}</strong></div>
-                <div className="settings-row"><span>Account status</span><strong>{session ? 'Connected to Supabase' : 'Local guest mode'}</strong></div>
+                <div className="settings-row"><span>Account status</span><strong>{session ? 'Signed in' : 'Local guest mode'}</strong></div>
                 <div className="field-group"><label>DEFAULT SIMULATION MODE</label><div className="mode-switch"><button className={runMode === 'demo' ? 'active' : ''} onClick={() => setRunMode('demo')}>Demo mode</button><button className={runMode === 'live' ? 'active' : ''} onClick={() => setRunMode('live')}>Live market data</button></div><small className="field-hint">{isAdmin ? 'Live market data is read-only. Place trades in the Live trading tab.' : 'Live market data is read-only. Real-money order execution is not available.'}</small></div>
               </section>
               <section className="panel payment-panel">
@@ -741,13 +741,13 @@ export default function App() {
               <DerivAccountConnection userId={session?.user?.id || null} />
               <section className="panel payment-panel">
                 <div className="panel-heading"><div><div className="panel-kicker">SECURITY</div><h2>Account protection</h2></div><ShieldCheck size={19}/></div>
-                <p className="billing-footnote">Use a unique password and keep your sign-in details private. Email verification depends on the Supabase confirmation template and configured SMTP provider.</p>
+                <p className="billing-footnote">Use a unique password and keep your sign-in details private. Email verification depends on Ricom's email delivery settings.</p>
               </section>
             </section>
           ) : (
           <>
           {activeTab === 'Overview' && <section className="stats-grid">
-            <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{sessionTestCount.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'CLOUD-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
+            <div className="stat-card"><div className="stat-top"><span>TESTS THIS SESSION</span><FlaskConical size={17}/></div><div className="stat-value">{sessionTestCount.toString().padStart(2,'0')}</div><div className="stat-foot"><span className="neutral-tag">{session ? 'ACCOUNT-SAVED' : 'LOCAL SESSION'}</span><span>Limit: {strategy.maxTestsPerSession}</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>RULE MATCHES</span><Crosshair size={17}/></div><div className="stat-value positive">{signalCount}</div><div className="stat-foot"><span className="positive-text">Matched conditions</span><span>Not winning trades</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>NO SIGNAL</span><Activity size={17}/></div><div className="stat-value">{noSignalCount}</div><div className="stat-foot"><span>Below threshold</span><span>Rule test results</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>SAMPLE FOLLOW-THROUGH</span><TrendingUp size={17}/></div><div className="stat-value">{followThrough === null ? '—' : followThrough}<small>{followThrough === null ? '' : '%'}</small></div><div className="stat-foot"><span>{evaluatedSignals} signals tested · {favorableSignals}/{resolvedSignals} moved as selected</span><span>Supplied data only</span></div></div>

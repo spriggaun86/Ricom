@@ -51,16 +51,19 @@ Deno.serve(async (req: Request) => {
     ].filter(Boolean);
     if (missing.length) {
       console.error("Deriv connection configuration missing environment variables", missing);
-      return json({ error: "Deriv connection server configuration is incomplete. Missing: " + missing.join(", ") }, headers, 503);
+      return json({ error: "Deriv connection is temporarily unavailable. Please try again later." }, headers, 503);
     }
     let key: Uint8Array;
     try {
       key = decodeKey(keyText!);
     } catch {
       console.error("Deriv token encryption key is not valid Base64");
-      return json({ error: "Deriv connection encryption key is invalid. Replace RICOM_DERIV_TOKEN_ENCRYPTION_KEY with a Base64-encoded 32-byte key." }, headers, 503);
+      return json({ error: "Deriv connection is temporarily unavailable. Please contact support." }, headers, 503);
     }
-    if (key.length !== 32) return json({ error: "Deriv connection encryption key must decode to exactly 32 bytes." }, headers, 503);
+    if (key.length !== 32) {
+      console.error("Deriv token encryption key has an invalid length");
+      return json({ error: "Deriv connection is temporarily unavailable. Please contact support." }, headers, 503);
+    }
 
     const auth = createClient(url!, anon!, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -108,7 +111,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!response.ok) {
       console.warn("Deriv account list request failed", response.status);
-      return json({ error: "Deriv could not return your account list (HTTP " + response.status + ")." }, headers, 502);
+      return json({ error: "Deriv could not return your account list. Please try again shortly." }, headers, 502);
     }
 
     const accounts = safeDerivAccounts(await response.json());
