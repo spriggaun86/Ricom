@@ -142,7 +142,7 @@ export default function SafeDisconnectPanel({
           ? { p_session_id: record?.id, p_reason: 'Customer paused the demo session.' }
           : { p_session_id: record?.id }
         const { data, error: actionError } = await supabase.rpc(fn, args)
-        if (actionError) setError(actionError.message)
+        if (actionError) setError('Could not update account protection. Please try again.')
         else if (data !== true) setError('The session state changed on the server. Refresh and review it before continuing.')
       }
       await refresh()
