@@ -33,7 +33,7 @@ Deno.serve(async (req: Request) => {
     ].filter(Boolean);
     if (missing.length) {
       console.error("Deriv OAuth configuration missing environment variables", missing);
-      return new Response(JSON.stringify({ error: "Deriv OAuth server configuration is incomplete. Missing: " + missing.join(", ") }), { status: 503, headers });
+      return new Response(JSON.stringify({ error: "Deriv connection settings are temporarily unavailable. Please try again later." }), { status: 503, headers });
     }
     const auth = createClient(url!, anon!, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } });
     const { data: { user }, error } = await auth.auth.getUser(authorization.slice(7));
