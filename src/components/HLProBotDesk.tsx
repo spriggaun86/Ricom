@@ -36,6 +36,8 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
   const [lastSignal, setLastSignal] = useState('WAITING')
   const [streak, setStreak] = useState({ direction: 'flat', count: 0 })
   const processedTick = useRef<number | null>(null)
+  const lastObservedDirection = useRef<'up' | 'down' | 'flat'>('flat')
+  const baselinePnl = useRef(0)
   const inFlight = useRef(false)
   const tradedThisStreak = useRef(false)
   const mounted = useRef(true)
@@ -49,7 +51,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
     if (!mounted.current) return
     setStatus(next)
     const settled = (next.trades || []).filter(t => t.mode === 'demo' && t.status === 'settled')
-    setSessionPnl(settled.reduce((sum, trade) => sum + Number(trade.profit || 0), 0))
+    setSessionPnl(settled.reduce((sum, trade) => sum + Number(trade.profit || 0), 0) - baselinePnl.current)
   }, [])
 
   useEffect(() => {
@@ -131,15 +133,19 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
   useEffect(() => {
     if (!running || !hasProAccess || !feedFresh || !status?.tradingOn || !demoAccount || ticks.length < 2) return
     const tick = ticks[ticks.length - 1]
-    if (processedTick.current === tick) return
-    processedTick.current = tick
+    if (processedTick.current === ticks.length) return
+    processedTick.current = ticks.length
     const previous = ticks[ticks.length - 2]
     if (tick === previous) {
+      lastObservedDirection.current = 'flat'
       tradedThisStreak.current = false
       setLastSignal('FLAT · WAIT')
       return
     }
-    const direction: Direction = tick > previous ? 'CALL' : 'PUT'
+    const observedDirection = tick > previous ? 'up' : 'down'
+    if (lastObservedDirection.current !== observedDirection) tradedThisStreak.current = false
+    lastObservedDirection.current = observedDirection
+    const direction: Direction = observedDirection === 'up' ? 'CALL' : 'PUT'
     const count = marketStats.count
     if (count < Number(confirmations)) {
       setLastSignal(directionLabel(direction) + ' · CONFIRMING ' + count + '/' + confirmations)
@@ -158,8 +164,10 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
       setMessage(!hasProAccess ? 'An active Pro plan or administrator access is required.' : !demoAccount ? 'No Deriv demo account found. Connect a demo account in Settings.' : !feedFresh ? 'Waiting for a fresh Deriv tick feed.' : !stakeAllowed ? 'Stake is above Ricom’s server-enforced maximum of ' + maxStake + '.' : 'Check the bot settings and Deriv trading availability.')
       return
     }
-    processedTick.current = ticks[ticks.length - 1]
+    processedTick.current = ticks.length
+    lastObservedDirection.current = 'flat'
     tradedThisStreak.current = false
+    baselinePnl.current = (status?.trades || []).filter(t => t.mode === 'demo' && t.status === 'settled').reduce((sum, trade) => sum + Number(trade.profit || 0), 0)
     setSessionTrades(0)
     setSessionPnl(0)
     setLastSignal('SCANNING')
