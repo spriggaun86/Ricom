@@ -178,7 +178,7 @@ export default function App() {
       if (isAdmin && tab === 'Overview') return 'Live trading'
       if (!isAdmin && tab === 'Admin console') return 'Overview'
       if (!isAdmin && tab === 'Live trading' && !(subscription?.plan_code === 'pro' && subscription?.status === 'active' &&
-        (!subscription.current_period_end || Date.parse(subscription.current_period_end) > Date.now()))) return 'Overview'
+        (!subscription.current_period_end || (Number.isFinite(Date.parse(subscription.current_period_end)) && Date.parse(subscription.current_period_end) > Date.now())))) return 'Overview'
       return tab
     })
   }, [isAdmin, subscription?.status])
