@@ -39,8 +39,19 @@ export default function DerivTradingDesk() {
     setAccountId((current) => current || next.accounts.find((a) => a.mode === 'demo')?.id || '')
   }, [])
   useEffect(() => {
-    refresh().catch((e: Error) => setMessage(e.message)).finally(() => setBusy(false))
-    return () => window.clearTimeout(later.current)
+    let active = true
+    const sync = () => {
+      refresh().catch((e: Error) => { if (active) setMessage(e.message) })
+        .finally(() => { if (active) setBusy(false) })
+    }
+    sync()
+    // Pull balances directly from Deriv every 30 seconds; no Ricom-side balance ledger.
+    const interval = window.setInterval(sync, 30000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.clearTimeout(later.current)
+    }
   }, [refresh])
 
   const changed = useCallback(() => { setQuote(null); setConfirm('') }, [])
@@ -82,6 +93,32 @@ export default function DerivTradingDesk() {
 
   return (
     <>
+      <section className="panel payment-panel deriv-balance-panel">
+        <div className="panel-heading">
+          <div><div className="panel-kicker">LIVE ACCOUNT SYNC</div><h2>Deriv balances</h2></div>
+          <span className={connected ? 'billing-status active' : 'billing-status'}>{busy ? 'SYNCING' : connected ? 'SYNCED' : 'NOT CONNECTED'}</span>
+        </div>
+        <p className="billing-footnote">Balances are read directly from Deriv. Demo and real accounts remain separate. Ricom does not hold or transfer these funds.</p>
+        <div className="deriv-balance-grid">
+          {(['demo', 'real'] as const).map((mode) => {
+            const matches = status?.accounts.filter((item) => item.mode === mode) ?? []
+            return <div className="deriv-balance-card" key={mode}>
+              <div className="deriv-balance-card-heading">
+                <span>{mode === 'demo' ? 'DERIV DEMO' : 'DERIV REAL'}</span>
+                <span className={mode === 'real' ? 'deriv-account-type real' : 'deriv-account-type demo'}>{mode === 'real' ? 'REAL MONEY' : 'VIRTUAL'}</span>
+              </div>
+              {matches.length ? matches.map((item) => <div className="deriv-balance-entry" key={item.id}>
+                <strong>{Number.isFinite(item.balance) ? item.balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'} <small>{item.currency}</small></strong>
+                <span>{item.id}</span>
+              </div>) : <div className="deriv-balance-empty">{status?.problem || (status ? 'No account returned by Deriv' : 'Waiting for Deriv…')}</div>}
+            </div>
+          })}
+        </div>
+        <div className="settings-row"><span>Last sync</span><strong>{status?.accountsLastCheckedAt ? new Date(status.accountsLastCheckedAt).toLocaleTimeString() : 'Refreshing from Deriv'}</strong></div>
+        <div className="builder-actions">
+          <button className="button button-secondary" disabled={busy} onClick={() => run(refresh)}> <span>↻</span> Sync balances now</button>
+        </div>
+      </section>
       <section className="panel payment-panel">
         <div className="panel-heading">
           <div><div className="panel-kicker">YOUR DERIV ACCOUNT</div><h2>Trade Rise / Fall</h2></div>
