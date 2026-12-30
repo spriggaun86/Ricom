@@ -141,10 +141,14 @@ Deno.serve(async (req: Request) => {
 
     let list: Awaited<ReturnType<typeof accounts>>;
     if (input.action === "status") {
-      try { list = await accounts(token); }
-      catch { return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403); }
-      const { data: open } = await db.from("deriv_trades").select("id,account_id,mode,contract_id")
-        .eq("user_id", user.id).eq("status", "open").limit(10);
+      const [accountResult, openResult] = await Promise.all([
+        accounts(token).then(value => ({ value })).catch(() => ({ value: null })),
+        db.from("deriv_trades").select("id,account_id,mode,contract_id")
+          .eq("user_id", user.id).eq("status", "open").limit(10),
+      ]);
+      if (!accountResult.value) return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
+      list = accountResult.value;
+      const open = openResult.data;
       // Reuse one authenticated Deriv WebSocket per account instead of creating
       // a new OTP + WebSocket handshake for every unsettled contract.
       const byAccount = new Map<string, Json[]>();
