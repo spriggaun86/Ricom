@@ -47,10 +47,10 @@ Deno.serve(async (req: Request) => {
       console.error("Deriv connection configuration missing environment variables", missing);
       return json({ error: "Deriv connection server configuration is incomplete. Missing: " + missing.join(", ") }, headers, 503);
     }
-    const key = decodeKey(keyText);
+    const key = decodeKey(keyText!);
     if (key.length !== 32) return json({ error: "Deriv connection is not configured correctly." }, headers, 503);
 
-    const auth = createClient(url, anon, {
+    const auth = createClient(url!, anon!, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: authorization } },
     });
