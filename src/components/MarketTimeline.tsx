@@ -4,7 +4,7 @@ import { STALE_AFTER_MS, isQuoteFresh, normalizeSymbols, parseTick, type MarketS
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
 
-export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
+export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string; decimals:number }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
   const [symbols,setSymbols]=useState<MarketSymbol[]>([])
   const [symbol,setSymbol]=useState('1HZ100V')
   const [ticks,setTicks]=useState<Tick[]>([])
@@ -28,7 +28,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
         if(!alive)return
         setError('')
         socket?.send(JSON.stringify({active_symbols:'brief',req_id:1}))
-        socket?.send(JSON.stringify({ticks_history:symbol,count:120,end:'latest',style:'ticks',req_id:2}))
+        socket?.send(JSON.stringify({ticks_history:symbol,count:500,end:'latest',style:'ticks',req_id:2}))
         socket?.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:3}))
         socket?.send(JSON.stringify({contracts_for:symbol,req_id:4}))
       }
@@ -51,13 +51,13 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
             const historyTicks=prices.flatMap((quote:number,i:number)=>{
               const tick=parseTick(quote,times[i])
               return tick?[tick]:[]
-            }).slice(-180)
+            }).slice(-500)
             setTicks(historyTicks)
           }
           if(data.msg_type==='tick'&&data.tick){
             const tick=parseTick(data.tick.quote,data.tick.epoch)
             if(tick){
-              setTicks(current=>[...current,tick].slice(-180))
+              setTicks(current=>[...current,tick].slice(-500))
               lastLiveAt.current=Date.now()
               setFresh(true)
               setStatus('live')
@@ -109,7 +109,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
     (!marketSearch.trim()||`${item.display_name} ${item.symbol}`.toLowerCase().includes(marketSearch.trim().toLowerCase()))
   ).slice(0,80)
   const groupLabel=(group:string)=>group==='ALL'?'All markets':group.replaceAll('_',' ')
-  useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name})},[selected?.symbol,selected?.display_name,onMarketChange])
+  useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name,decimals:selected.decimals})},[selected?.symbol,selected?.display_name,onMarketChange])
   const decimals=selected ? selected.decimals : 2
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER','DIGITMATCH','DIGITDIFF','DIGITOVER','DIGITUNDER','DIGITODD','DIGITEVEN'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
