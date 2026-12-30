@@ -72,9 +72,13 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
   }
   const testRule = () => {
     if (!valid) { setMessage('Check the bot settings before testing.'); return }
-    if (digits.length < windowSize + 1) { setMessage('Collect more live ticks before testing this rule.'); return }
+    if (digits.length < windowSize) { setMessage('Collect more live ticks before testing this rule.'); return }
     let matches = 0
     let samples = 0
+    if (digits.length === windowSize) {
+      samples = 1
+      if (currentCondition) matches = 1
+    }
     for (let index = windowSize; index < digits.length; index += 1) {
       const share = eventShare(digits.slice(index - windowSize, index), contract, barrier)
       const triggered = comparison === 'below' ? share <= threshold : share >= threshold
@@ -135,7 +139,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
         </div>
         <aside className="bot-builder-sidebar">
           <div className="bot-live-check"><div className="bot-live-check-head"><span>RULE MONITOR</span><span className={feedFresh ? 'is-live' : ''}>{feedFresh ? 'LIVE' : 'OFFLINE'}</span></div><strong>{recentDigits.length ? currentShare.toFixed(1) + '%' : '—'}</strong><small>Observed {contractName[contract]} {barrier} share in last {windowSize} ticks</small><div className={currentCondition ? 'bot-condition-status matched' : 'bot-condition-status'}>{currentCondition ? 'Condition currently matches' : 'Condition not currently matched'}</div></div>
-          <div className="bot-action-card"><h3>TEST & SAVE</h3><p>Run the entry rule across the available recent tick sample. This counts rule matches only; it does not calculate hypothetical profit or win rate.</p><button type="button" className="bot-primary-action" onClick={testRule} disabled={!feedFresh || !valid || digits.length < windowSize + 1}><Play size={14}/> Test rule on history</button><button type="button" className="bot-secondary-action" onClick={saveBot} disabled={!valid}><Save size={14}/> Save bot configuration</button>{message && <div className="bot-builder-message" role="status">{message}</div>}</div>
+          <div className="bot-action-card"><h3>TEST & SAVE</h3><p>Run the entry rule across the available recent tick sample. This counts rule matches only; it does not calculate hypothetical profit or win rate.</p><button type="button" className="bot-primary-action" onClick={testRule} disabled={!feedFresh || !valid || digits.length < windowSize}><Play size={14}/> Test rule on history</button><button type="button" className="bot-secondary-action" onClick={saveBot} disabled={!valid}><Save size={14}/> Save bot configuration</button>{message && <div className="bot-builder-message" role="status">{message}</div>}</div>
           {report && <div className="bot-report-card"><span>HISTORICAL RULE CHECK</span><div><strong>{report.matches}</strong><small>matches</small></div><p>{report.samples} rolling windows checked. The rule matched {report.samples ? (report.matches / report.samples * 100).toFixed(1) : '0.0'}% of those windows. Latest sample share: {report.latestShare.toFixed(1)}%.</p><small>No trades or P/L were simulated.</small></div>}
           <div className="bot-risk-note"><Info size={15}/><p>Demo-first: this builder currently creates and checks strategy configurations only. It does not send Deriv orders. No digit pattern guarantees a profitable contract.</p></div>
         </aside>
