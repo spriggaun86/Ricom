@@ -235,7 +235,7 @@ Deno.serve(async (req: Request) => {
         const rejected = cause instanceof Refused;
         await db.from("deriv_trades").update({
           status: rejected ? "rejected" : "unknown",
-          note: rejected ? cause.message.slice(0, 200) : "Check this trade in Deriv",
+          note: rejected ? "Deriv rejected the order. Review your account before retrying." : "Check this trade in Deriv",
         }).eq("id", tradeId).eq("user_id", user.id);
         return reply({ error: rejected ? "Deriv did not accept this order. Review your account and quote before retrying." : "No confirmation was received from Deriv. Check your Deriv account before trading again." }, 502);
       }
