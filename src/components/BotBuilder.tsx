@@ -8,7 +8,7 @@ type Props = { ticks: number[]; decimals: number; marketName: string; marketSymb
 type Contract = 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITOVER' | 'DIGITUNDER'
 type Account = { id: string; mode: 'demo' | 'real'; currency: string; balance: number }
 type Trade = { id: string; mode: string; symbol: string; contract_type: string; stake: number; status: string; profit: number | null; note: string | null; created_at?: string }
-type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; problem?: string }
+type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; maxDailyTrades?: number; problem?: string }
 type BotConfig = { id: string; name: string; contract: Contract; barrier: number; window: number; comparison: 'below' | 'above'; threshold: number; stake: number; duration: number; dailyLoss: number; maxTrades: number; maxLossStreak: number; market: string; symbol: string; confirmations: number }
 const STORAGE_KEY = 'ricom.hl-pro.saved.v2'
 const contractName: Record<Contract, string> = { DIGITMATCH: 'Matches', DIGITDIFF: 'Differs', DIGITOVER: 'Over', DIGITUNDER: 'Under' }
@@ -50,6 +50,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
   const [stake, setStake] = useState('0.35')
   const [duration, setDuration] = useState('5')
   const [confirmations, setConfirmations] = useState('2')
+  const [barrierOffset, setBarrierOffset] = useState('1')
   const [dailyLoss, setDailyLoss] = useState('5')
   const [maxTrades, setMaxTrades] = useState('10')
   const [maxLossStreak, setMaxLossStreak] = useState('3')
@@ -91,7 +92,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
   const recentDigits = digits.slice(-windowSize)
   const currentShare = eventShare(recentDigits, contract, barrier)
   const currentCondition = recentDigits.length === windowSize && (comparison === 'below' ? currentShare <= threshold : currentShare >= threshold)
-  const valid = name.trim().length > 0 && Number(stake) >= 0.35 && Number(stake) <= (status?.maxStake ?? 1) && Number.isFinite(Number(stake)) && Number(duration) >= 1 && Number(duration) <= 60 && Number.isInteger(Number(duration)) && Number(confirmations) >= 1 && Number(confirmations) <= 10 && Number.isInteger(Number(confirmations)) && Number(dailyLoss) > 0 && Number(dailyLoss) <= (status?.maxDailyLoss ?? 5) && Number(maxTrades) >= 1 && Number(maxTrades) <= 100 && Number.isInteger(Number(maxTrades)) && Number(maxLossStreak) >= 1 && Number(maxLossStreak) <= 10 && Number.isInteger(Number(maxLossStreak))
+  const valid = name.trim().length > 0 && Number(stake) >= 0.35 && Number(stake) <= (status?.maxStake ?? 1) && Number.isFinite(Number(stake)) && Number(duration) >= 1 && Number(duration) <= 60 && Number.isInteger(Number(duration)) && Number(confirmations) >= 1 && Number(confirmations) <= 10 && Number.isInteger(Number(confirmations)) && Number(dailyLoss) > 0 && Number(dailyLoss) <= (status?.maxDailyLoss ?? 5) && Number(maxTrades) >= 1 && Number(maxTrades) <= (status?.maxDailyTrades ?? 20) && Number.isInteger(Number(maxTrades)) && Number(maxLossStreak) >= 1 && Number(maxLossStreak) <= 10 && Number.isInteger(Number(maxLossStreak))
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
   const todayTrades = (status?.trades ?? []).filter(item => item.created_at && Date.parse(item.created_at) >= todayStart.getTime() && (!account || item.mode === account.mode)).length
   const openTrades = (status?.trades ?? []).filter(item => ['open','pending','unknown'].includes(item.status)).length
@@ -111,7 +112,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
   }
   const loadBot = (bot: BotConfig) => {
     setName(bot.name); setContract(bot.contract); setBarrier(bot.barrier); setWindowSize(bot.window); setComparison(bot.comparison); setThreshold(bot.threshold)
-    setStake(String(bot.stake)); setDuration(String(bot.duration)); setDailyLoss(String(bot.dailyLoss)); setMaxTrades(String(bot.maxTrades)); setMaxLossStreak(String(bot.maxLossStreak)); setConfirmations(String(bot.confirmations ?? 2))
+    setStake(String(bot.stake)); setDuration(String(bot.duration)); setDailyLoss(String(bot.dailyLoss)); setMaxTrades(String(bot.maxTrades)); setMaxLossStreak(String(bot.maxLossStreak)); setConfirmations(String(bot.confirmations ?? 2)); setBarrierOffset('1')
     setMessage('Loaded ' + bot.name); setReport(null)
   }
   const testRule = () => {
@@ -132,7 +133,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
     setBusy(true)
     const contractType = direction === 'rise' ? 'CALL' : 'PUT'
     try {
-      const order = { accountId: account.id, symbol: marketSymbol, stake: Number(stake), duration: Number(duration), durationUnit: 't' }
+      const order = { accountId: account.id, symbol: marketSymbol, stake: Number(stake), duration: Number(duration), durationUnit: 't', barrier: '+' + barrierOffset, maxTrades: Number(maxTrades), dailyLoss: Number(dailyLoss), maxLossStreak: Number(maxLossStreak), automated: true }
       const quote = await tradeCall<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType })
       const result = await tradeCall<{ ok: boolean; contractId: number }>({ action: 'buy', ...order, contractType, requestId: crypto.randomUUID(), minPayout: quote.payout * 0.98, confirm: isLive ? 'LIVE' : undefined })
       const label = direction === 'rise' ? 'RISE' : 'FALL'
@@ -220,6 +221,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
             <label>DERIV ACCOUNT<select value={accountId} disabled={running || statusBusy} onChange={event => setAccountId(event.target.value)}><option value="">Select account</option>{status?.accounts.map(item=><option key={item.id} value={item.id}>{item.mode.toUpperCase()} · {item.balance.toFixed(2)} {item.currency} · {item.id}</option>)}</select></label>
             <label>STAKE PER CONTRACT<input type="number" min="0.35" max={status?.maxStake ?? 1} step="0.01" value={stake} disabled={running} onChange={event=>setStake(event.target.value)}/><small>Platform cap: {status?.maxStake ?? '—'} {account?.currency ?? ''}</small></label>
             <label>DURATION<input type="number" min="1" max="60" step="1" value={duration} disabled={running} onChange={event=>setDuration(event.target.value)}/><small>Ticks · HL Pro default is 5</small></label>
+            <label>RELATIVE BARRIER<input type="number" min="0.01" max="10" step="0.01" value={barrierOffset} disabled={running} onChange={event=>setBarrierOffset(event.target.value)}/><small>Original XML uses +1.00</small></label>
             <label>CONFIRMATION STREAK<select value={confirmations} disabled={running} onChange={event=>setConfirmations(event.target.value)}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} consecutive ticks</option>)}</select></label>
             <label>MAX CONTRACTS / DAY<input type="number" min="1" max="100" step="1" value={maxTrades} disabled={running} onChange={event=>setMaxTrades(event.target.value)}/></label>
             <label>DAILY LOSS STOP<input type="number" min="0.01" max={status?.maxDailyLoss ?? 5} step="0.01" value={dailyLoss} disabled={running} onChange={event=>setDailyLoss(event.target.value)}/><small>Cannot exceed platform cap {status?.maxDailyLoss ?? '—'}</small></label>
@@ -243,7 +245,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
             <button type="button" className="bot-secondary-action" disabled={!feedReady || digits.length < windowSize || running} onClick={testRule}><Activity size={14}/> Test digit filter</button>
             {report&&<p>{report.matches}/{report.samples} rolling windows matched ({report.samples?(report.matches/report.samples*100).toFixed(1):'0.0'}%). No orders simulated.</p>}
           </div>
-          {isAdmin && <div className="bot-report-card hl-admin-diagnostics"><span><ShieldCheck size={12}/> ADMIN ENGINE DIAGNOSTICS</span><p>Up streak: {upStreak.current} · Down streak: {downStreak.current}</p><p>Feed: {feedFresh?'fresh':'not fresh'} · Orders in flight: {inFlight.current?'yes':'no'}</p><p>Account permission: {status?.tradingOn?'trading enabled':'trading disabled'} · Live permission: {status?.liveOn?'enabled':'disabled'}</p><p>Server max stake: {status?.maxStake ?? '—'} · Server daily loss: {status?.maxDailyLoss ?? '—'}</p></div>}
+          {isAdmin && <div className="bot-report-card hl-admin-diagnostics"><span><ShieldCheck size={12}/> ADMIN ENGINE DIAGNOSTICS</span><p>Up streak: {upStreak.current} · Down streak: {downStreak.current}</p><p>Feed: {feedFresh?'fresh':'not fresh'} · Orders in flight: {inFlight.current?'yes':'no'}</p><p>Account permission: {status?.tradingOn?'trading enabled':'trading disabled'} · Live permission: {status?.liveOn?'enabled':'disabled'}</p><p>Server max stake: {status?.maxStake ?? '—'} · Server daily loss: {status?.maxDailyLoss ?? '—'} · Server daily trades: {status?.maxDailyTrades ?? 20}</p></div>}
         </aside>
       </div>
       <div className="bot-saved-section"><div className="bot-saved-heading"><h3><Bot size={15}/> SAVED BOT CONFIGURATIONS</h3><span>{savedBots.length} / 12</span></div>
