@@ -17,6 +17,7 @@ import PaperTradingDesk from './components/PaperTradingDesk'
 import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 import DerivAccountConnection from './components/DerivAccountConnection'
 import DerivTradingDesk from './components/DerivTradingDesk'
+import AssistantMarkdown from './components/AssistantMarkdown'
 
 type Strategy = {
   id: string
@@ -138,6 +139,11 @@ export default function App() {
   const [assistantInput, setAssistantInput] = useState('')
   const [assistantBusy, setAssistantBusy] = useState(false)
   const [assistantMessages, setAssistantMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([])
+  const assistantMessagesEndRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (assistantOpen) assistantMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [assistantMessages, assistantBusy, assistantOpen])
 
   useEffect(() => {
     const callbackParams = new URLSearchParams(window.location.search)
@@ -776,7 +782,7 @@ export default function App() {
             {isAdmin && <span className="spriggo-admin-badge">ADMIN MODE</span>}
             <button className="icon-btn" onClick={() => setAssistantOpen(false)} aria-label="Close Spriggo AI"><X size={17}/></button>
           </div>
-          <div className="spriggo-messages">
+          <div className="spriggo-messages" role="log" aria-live="polite" aria-relevant="additions text">
             {!assistantMessages.length && <div className="spriggo-welcome"><Bot size={23}/><strong>{isAdmin ? 'Ready to review Ricom.' : 'What are we working on?'}</strong><span>{isAdmin ? 'I can audit a strategy, compare rule settings and explain the evidence. I cannot execute trades.' : 'Ask about your strategy rules, market observations or how Ricom works.'}</span></div>}
             {!assistantMessages.length && <div className="spriggo-quick-prompts">
               <button type="button" onClick={() => setAssistantInput('Audit my current strategy. Identify weak settings and what evidence is missing.')}>Audit my strategy</button>
@@ -784,8 +790,9 @@ export default function App() {
               {isAdmin && <button type="button" onClick={() => setAssistantInput('As Ricom admin, recommend cautious demo-only settings for the current market sample. Show evidence, sample size and invalidation conditions.')}>Admin strategy review</button>}
               {isAdmin && <button type="button" onClick={() => setAssistantInput('Give me a prioritized technical and operational audit of Spriggo and its strategy recommendation process.')}>Audit Spriggo</button>}
             </div>}
-            {assistantMessages.map((item, index) => <div className={`spriggo-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'SPRIGGO AI'}</span><p>{item.content}</p></div>)}
-            {assistantBusy && <div className="spriggo-typing">Spriggo is thinking…</div>}
+            {assistantMessages.map((item, index) => <div className={`spriggo-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'SPRIGGO AI'}</span>{item.role === 'assistant' ? <AssistantMarkdown content={item.content}/> : <p>{item.content}</p>}</div>)}
+            {assistantBusy && <div className="spriggo-typing"><span className="spriggo-typing-dots"><i/><i/><i/></span> Spriggo is thinking…</div>}
+            <div ref={assistantMessagesEndRef} className="spriggo-scroll-anchor" />
           </div>
           <form className="spriggo-form" onSubmit={handleAssistantSubmit}>
             <input value={assistantInput} onChange={event => setAssistantInput(event.target.value)} maxLength={1600} placeholder="Ask Spriggo about your strategy, settings or market data…" aria-label="Message Spriggo AI" disabled={assistantBusy}/>
