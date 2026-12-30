@@ -21,7 +21,7 @@ export function getLastDigit(quote: number, decimals: number): number | null {
   const precision = Math.max(0, Math.min(10, Math.trunc(decimals)))
   const rendered = Math.abs(quote).toFixed(precision)
   const digits = rendered.replace(/\D/g, '')
-  const last = digits.at(-1)
+  const last = digits[digits.length - 1]
   return last === undefined ? null : Number(last)
 }
 /** Descriptive frequency statistics only, never a next-tick probability estimate. */
