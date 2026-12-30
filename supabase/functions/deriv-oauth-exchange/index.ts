@@ -48,13 +48,15 @@ Deno.serve(async (req: Request) => {
     const redirectUri = Deno.env.get("DERIV_OAUTH_REDIRECT_URI");
     const encryptionKey = Deno.env.get("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey || !clientId || !redirectUri || !encryptionKey) {
-      return json({ error: "Deriv connection is not configured by the administrator yet." }, headers, 503);
+      console.error("Deriv OAuth server configuration is incomplete");
+      return json({ error: "Deriv connection is temporarily unavailable. Please try again later." }, headers, 503);
     }
 
     // Deriv requires the exact redirect URI used to authorize, which deriv-oauth-config normalizes this way.
     let callbackUri: string;
     try { callbackUri = new URL(redirectUri).toString(); } catch {
-      return json({ error: "The DERIV_OAUTH_REDIRECT_URI secret is not a valid URL." }, headers, 503);
+      console.error("Deriv OAuth redirect URI is invalid");
+      return json({ error: "Deriv connection settings are temporarily unavailable. Please contact support." }, headers, 503);
     }
 
     let encryptionKeyBytes: Uint8Array;
@@ -65,7 +67,7 @@ Deno.serve(async (req: Request) => {
     }
     if (encryptionKeyBytes.length !== 32) {
       console.error("Deriv token encryption key is not a Base64-encoded 32-byte key");
-      return json({ error: "Replace the RICOM_DERIV_TOKEN_ENCRYPTION_KEY secret with a Base64-encoded 32-byte key." }, headers, 503);
+      return json({ error: "Deriv connection is temporarily unavailable. Please contact support." }, headers, 503);
     }
 
     const userToken = authorization.slice(7);
