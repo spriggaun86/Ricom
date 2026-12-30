@@ -155,6 +155,20 @@ Deno.serve(async (req: Request) => {
     }
 
     if (input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
+
+    // Entitlement is checked server-side; hiding the tab is not an access control.
+    const { data: isAdmin, error: roleError } = await userClient.rpc("is_ricom_admin");
+    if (roleError) return reply({ error: "Could not verify Ricom account permissions." }, 503);
+    if (!isAdmin) {
+      const { data: plan, error: planError } = await db.from("subscriptions")
+        .select("plan_code,status,current_period_end")
+        .eq("user_id", user.id).maybeSingle();
+      const end = plan?.current_period_end ? Date.parse(plan.current_period_end) : null;
+      if (planError || !plan || plan.plan_code !== "pro" || plan.status !== "active" ||
+          (end !== null && (!Number.isFinite(end) || end <= Date.now()))) {
+        return reply({ error: "An active Ricom Pro subscription is required for Deriv trading." }, 403);
+      }
+    }
     if (!tradingOn) return reply({ error: "Trading is switched off by Ricom's safety controls." }, 403);
     const account = list.find((a) => a.id === input.accountId);
     if (!account) return reply({ error: "That Deriv account is not connected to your Ricom profile." }, 403);
@@ -177,13 +191,30 @@ Deno.serve(async (req: Request) => {
       if (input.action === "quote") return reply({ payout, price, currency: account.currency });
       if (account.mode === "real" && input.confirm !== "LIVE") return reply({ error: "Type LIVE to confirm a real-money trade." }, 400);
       if (typeof input.minPayout !== "number" || payout < input.minPayout) return reply({ error: "The price changed. Get a new quote." }, 409);
+      if (typeof input.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId)) {
+        return reply({ error: "A valid one-time trade request ID is required." }, 400);
+      }
+
+      // A timed-out or incompletely persisted order is ambiguous. Never place another
+      // order on this account until the customer has reconciled it in Deriv.
+      const { data: unresolved, error: unresolvedError } = await db.from("deriv_trades")
+        .select("id,status").eq("user_id", user.id).eq("account_id", account.id)
+        .in("status", ["pending", "unknown"]).limit(1);
+      if (unresolvedError) return reply({ error: "Could not verify previous order state. No new order was sent." }, 503);
+      if (unresolved?.length) return reply({
+        error: "A previous order is still awaiting confirmation. Check your Deriv account and contact Ricom support before placing another order.",
+        unresolvedTrade: unresolved[0].id,
+      }, 409);
 
       const { data: tradeId, error } = await db.rpc("reserve_deriv_trade", {
         p_user: user.id, p_request: input.requestId, p_mode: account.mode, p_account: account.id,
         p_symbol: symbol, p_type: contractType, p_stake: stake, p_max_daily_loss: maxDailyLoss,
       });
       if (error) return reply({ error: error.message.includes("daily_loss_limit")
-        ? "Daily loss limit reached." : "This trade could not be recorded, so it was not sent." }, 409);
+        ? "Daily loss limit reached."
+        : error.message.includes("unresolved_trade") ? "Another order is still awaiting confirmation. Check your Deriv account before retrying."
+        : error.code === "23505" ? "This trade request was already submitted. Check your Deriv account; it was not retried."
+        : "This trade could not be recorded, so it was not sent." }, 409);
       try {
         const bought = (await socket.call({ buy: quote.id, price })).buy;
         if (!bought?.contract_id) throw new Error("no contract id");

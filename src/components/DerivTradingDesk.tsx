@@ -87,7 +87,7 @@ export default function DerivTradingDesk() {
           <div><div className="panel-kicker">YOUR DERIV ACCOUNT</div><h2>Trade Rise / Fall</h2></div>
           <span className={connected && !blocked ? 'billing-status active' : 'billing-status'}>{badge}</span>
         </div>
-        {status?.problem && <p className="market-error">{status.problem} Check the DERIV_PAT and DERIV_APP_ID secrets.</p>}
+        {status?.problem && <p className="market-error">{status.problem} Reconnect your own Deriv account and approve trade access.</p>}
         <div className="field-group"><label>ACCOUNT</label>
           <select className="rule-select" value={accountId} disabled={busy} onChange={(e) => { setAccountId(e.target.value); changed() }}>
             <option value="">Choose account</option>
