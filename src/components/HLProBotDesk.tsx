@@ -123,13 +123,8 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     }
     try {
       addLog('signal', directionLabel(direction) + ' confirmed by consecutive live tick changes. One directional contract only; opposing entries are intentionally disabled.')
-      const quote = await derivCall<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType: direction })
-      if (!(quote.price > 0) || !(quote.payout > quote.price)) throw new Error('Deriv returned an invalid contract quote.')
-      if (!runActive.current) { addLog('info', 'Stop requested before purchase; the quote was discarded.'); return }
-      const requestId = crypto.randomUUID()
-      await derivCall({
-        action: 'buy', ...order, contractType: direction, requestId,
-        minPayout: quote.payout * 0.98,
+      const bought = await derivCall<{ payout: number; price: number; currency: string; contractId: number }>({
+        action: 'buy', ...order, contractType: direction, requestId: crypto.randomUUID(),
         automated: true,
         maxTrades: Number(maxTrades),
         dailyLoss: Number(maxLoss),
@@ -138,7 +133,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
       setSessionTrades(value => value + 1)
       setLastSignal(directionLabel(direction))
       setMessage('Demo contract purchased. Waiting for Deriv settlement.')
-      addLog('order', 'DEMO ' + directionLabel(direction) + ' · ' + quote.price.toFixed(2) + ' ' + quote.currency + ' stake · barrier +' + barrierOffset + ' · payout quote ' + quote.payout.toFixed(2) + ' ' + quote.currency)
+      addLog('order', 'DEMO ' + directionLabel(direction) + ' · ' + bought.price.toFixed(2) + ' ' + bought.currency + ' stake · barrier +' + barrierOffset + ' · payout ' + bought.payout.toFixed(2) + ' ' + bought.currency + ' · contract #' + bought.contractId)
       void refresh().catch(() => {})
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Demo order failed.'

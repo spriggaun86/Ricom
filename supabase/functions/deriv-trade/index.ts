@@ -137,37 +137,59 @@ Deno.serve(async (req: Request) => {
     const maxStake = limit("DERIV_MAX_STAKE", 1);
     const maxDailyLoss = limit("DERIV_MAX_DAILY_LOSS", 5);
     const maxDailyTrades = Math.min(100, Math.floor(limit("DERIV_MAX_DAILY_TRADES", 20)));
-    let list: Awaited<ReturnType<typeof accounts>>;
-    try {
-      list = await accounts(token);
-    } catch (error) {
-      return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
-    }
+    if (input.action !== "status" && input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
 
+    let list: Awaited<ReturnType<typeof accounts>>;
     if (input.action === "status") {
-      const { data: open } = await db.from("deriv_trades").select("id,account_id,mode,contract_id")
-        .eq("user_id", user.id).eq("status", "open").limit(10);
+      const [accountResult, openResult] = await Promise.all([
+        accounts(token).then(value => ({ value })).catch(() => ({ value: null })),
+        db.from("deriv_trades").select("id,account_id,mode,contract_id")
+          .eq("user_id", user.id).eq("status", "open").limit(10),
+      ]);
+      if (!accountResult.value) return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
+      list = accountResult.value;
+      const open = openResult.data;
+      // Reuse one authenticated Deriv WebSocket per account instead of creating
+      // a new OTP + WebSocket handshake for every unsettled contract.
+      const byAccount = new Map<string, Json[]>();
       for (const trade of open ?? []) {
+        const key = String(trade.account_id);
+        byAccount.set(key, [...(byAccount.get(key) ?? []), trade]);
+      }
+      await Promise.all([...byAccount.entries()].map(async ([accountId, tradesForAccount]) => {
+        const mode = String(tradesForAccount[0]?.mode ?? "demo");
         try {
-          const socket = await connect(token, trade.account_id, trade.mode);
+          const socket = await connect(token, accountId, mode);
           try {
-            const c = (await socket.call({ proposal_open_contract: 1, contract_id: trade.contract_id })).proposal_open_contract;
-            if (c?.is_sold && Number.isFinite(Number(c.profit))) {
-              await db.from("deriv_trades").update({ status: "settled", profit: Number(c.profit) }).eq("id", trade.id).eq("user_id", user.id);
-            }
+            const checks = await Promise.all(tradesForAccount.map(async (trade) => {
+              try {
+                const c = (await socket.call({ proposal_open_contract: 1, contract_id: trade.contract_id })).proposal_open_contract;
+                if (c?.is_sold && Number.isFinite(Number(c.profit))) {
+                  return db.from("deriv_trades").update({ status: "settled", profit: Number(c.profit) })
+                    .eq("id", trade.id).eq("user_id", user.id);
+                }
+              } catch { /* leave unresolved contracts open */ }
+              return null;
+            }));
+            await Promise.all(checks.filter(Boolean));
           } finally { socket.close(); }
         } catch { /* unresolved contracts remain open and count against the loss guard */ }
-      }
+      }));
       const { data: trades } = await db.from("deriv_trades")
         .select("id,mode,symbol,contract_type,stake,status,profit,note,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
       return reply({ accounts: list, trades: trades ?? [], tradingOn, liveOn, maxStake, maxDailyLoss, maxDailyTrades, tradingEnabled: false });
     }
 
-    if (input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
-
-    // Entitlement is checked server-side; hiding the tab is not an access control.
-    const { data: isAdmin, error: roleError } = await userClient.rpc("is_ricom_admin");
+    // Account verification and admin-role lookup are independent network calls.
+    // Run them together so trade setup doesn't pay their latencies sequentially.
+    const [accountResult, roleResult] = await Promise.all([
+      accounts(token).then(value => ({ value })).catch(() => ({ value: null })),
+      userClient.rpc("is_ricom_admin"),
+    ]);
+    if (!accountResult.value) return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
+    list = accountResult.value;
+    const { data: isAdmin, error: roleError } = roleResult;
     if (roleError) return reply({ error: "Could not verify Ricom account permissions." }, 503);
     if (!isAdmin) {
       const { data: plan, error: planError } = await db.from("subscriptions")
@@ -183,6 +205,7 @@ Deno.serve(async (req: Request) => {
     const account = list.find((a) => a.id === input.accountId);
     if (!account) return reply({ error: "That Deriv account is not connected to your Ricom profile." }, 403);
     if (account.mode === "real" && !liveOn) return reply({ error: "Live trading is switched off. Use a demo account." }, 403);
+    if (input.automated === true && account.mode !== "demo") return reply({ error: "Automated execution is restricted to Deriv demo accounts." }, 403);
     const { symbol, contractType, stake, duration, durationUnit, barrier } = input;
     if (!/^[A-Za-z0-9_]{2,30}$/.test(symbol) || !["CALL", "PUT"].includes(contractType) ||
         typeof stake !== "number" || !(stake > 0) || stake > maxStake || Math.round(stake * 100) / 100 !== stake ||
@@ -202,7 +225,7 @@ Deno.serve(async (req: Request) => {
       if (!quote?.id || !(price > 0) || price > stake || !(payout > price)) throw new Refused("Deriv returned an unusable quote.");
       if (input.action === "quote") return reply({ payout, price, currency: account.currency });
       if (account.mode === "real" && input.confirm !== "LIVE") return reply({ error: "Type LIVE to confirm a real-money trade." }, 400);
-      if (typeof input.minPayout !== "number" || payout < input.minPayout) return reply({ error: "The price changed. Get a new quote." }, 409);
+      if (input.automated !== true && (typeof input.minPayout !== "number" || payout < input.minPayout)) return reply({ error: "The price changed. Get a new quote." }, 409);
       if (typeof input.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId)) {
         return reply({ error: "A valid one-time trade request ID is required." }, 400);
       }
@@ -268,7 +291,7 @@ Deno.serve(async (req: Request) => {
         const saved = await db.from("deriv_trades").update({ status: "open", contract_id: bought.contract_id })
           .eq("id", tradeId).eq("user_id", user.id);
         if (saved.error) console.error("trade bought but not saved", bought.contract_id);
-        return reply({ ok: true, contractId: bought.contract_id });
+        return reply({ ok: true, contractId: bought.contract_id, payout, price, currency: account.currency });
       } catch (cause) {
         const rejected = cause instanceof Refused;
         await db.from("deriv_trades").update({
