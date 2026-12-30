@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
     let callback: URL;
     try { callback = new URL(redirectUri!); } catch { return new Response(JSON.stringify({ error: "The Deriv callback URL is invalid." }), { status: 503, headers }); }
     if (callback.protocol !== "https:" || !clientId!.trim()) return new Response(JSON.stringify({ error: "Deriv OAuth configuration is invalid." }), { status: 503, headers });
-    return new Response(JSON.stringify({ clientId: clientId.trim(), redirectUri: callback.toString() }), { status: 200, headers });
+    return new Response(JSON.stringify({ clientId: clientId!.trim(), redirectUri: callback.toString() }), { status: 200, headers });
   } catch (error) {
     console.error("deriv-oauth-config failed", error instanceof Error ? error.name : "unknown");
     return new Response(JSON.stringify({ error: "Could not load Deriv authorization settings." }), { status: 500, headers });
