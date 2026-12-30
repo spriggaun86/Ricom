@@ -180,10 +180,10 @@ Deno.serve(async (req: Request) => {
     // Account verification and admin-role lookup are independent network calls.
     // Run them together so trade setup doesn't pay their latencies sequentially.
     const [accountResult, roleResult] = await Promise.all([
-      accounts(token).then(value => ({ value, error: null as unknown })).catch(error => ({ value: null, error })),
+      accounts(token).then(value => ({ value })).catch(() => ({ value: null })),
       userClient.rpc("is_ricom_admin"),
     ]);
-    if (accountResult.error || !accountResult.value) return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
+    if (!accountResult.value) return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
     list = accountResult.value;
     const { data: isAdmin, error: roleError } = roleResult;
     if (roleError) return reply({ error: "Could not verify Ricom account permissions." }, 503);
