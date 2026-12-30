@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Wifi, WifiOff } from 'lucide-react'
-import { STALE_AFTER_MS, isQuoteFresh, parseTick, type Tick } from '../lib/marketFeed'
+import { STALE_AFTER_MS, appendTick, isQuoteFresh, mergeHistory, parseTick, type Tick } from '../lib/marketFeed'
 type SymbolItem = { symbol: string; display_name: string; market: string; submarket: string; pip: number }
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
@@ -14,6 +14,8 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
   const [error,setError]=useState('')
   const [fresh,setFresh]=useState(false)
   const lastLiveAt=useRef<number|null>(null)
+  // Mirrors the buffer so message handlers can decide synchronously whether a tick moved the feed forward.
+  const ticksRef=useRef<Tick[]>([])
   useEffect(()=>{
     let socket:WebSocket|undefined
     let retry:number|undefined
@@ -50,16 +52,23 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
             const historyTicks=prices.flatMap((quote:number,i:number)=>{
               const tick=parseTick(quote,times[i])
               return tick?[tick]:[]
-            }).slice(-180)
-            setTicks(historyTicks)
+            })
+            const merged=mergeHistory(historyTicks,ticksRef.current)
+            ticksRef.current=merged
+            setTicks(merged)
           }
           if(data.msg_type==='tick'&&data.tick){
             const tick=parseTick(data.tick.quote,data.tick.epoch)
             if(tick){
-              setTicks(current=>[...current,tick].slice(-180))
-              lastLiveAt.current=Date.now()
-              setFresh(true)
-              setStatus('live')
+              // Only a tick that advances the feed counts as fresh; a replayed or out-of-order tick does not.
+              const next=appendTick(ticksRef.current,tick)
+              if(next!==ticksRef.current){
+                ticksRef.current=next
+                setTicks(next)
+                lastLiveAt.current=Date.now()
+                setFresh(true)
+                setStatus('live')
+              }
             }
           }
           if(data.msg_type==='contracts_for'&&data.contracts_for)setContracts((data.contracts_for.available||[]) as ContractItem[])
@@ -68,6 +77,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
       socket.onerror=()=>{if(alive){lastLiveAt.current=null;setFresh(false);setStatus('offline');setError('Market connection interrupted')}}
       socket.onclose=()=>{if(alive){lastLiveAt.current=null;setFresh(false);setStatus('offline');retry=window.setTimeout(connect,4000)}}
     }
+    ticksRef.current=[]
     setTicks([])
     onTicksChange?.([])
     setContracts([])
