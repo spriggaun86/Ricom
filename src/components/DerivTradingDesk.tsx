@@ -79,12 +79,13 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
     const sent = quote
     const typed = confirm
     changed() // one attempt per quote
-    try {
-      await call({ action: 'buy', ...sent.order, contractType: sent.contractType, requestId: sent.requestId, minPayout: sent.payout * 0.98, confirm: typed })
-      setMessage('Trade placed.')
-      later.current = window.setTimeout(() => { refresh().catch(() => {}) }, 20000)
-    } finally {
-      await refresh().catch(() => {})
+    await call({ action: 'buy', ...sent.order, contractType: sent.contractType, requestId: sent.requestId, minPayout: sent.payout * 0.98, confirm: typed })
+    setMessage('Trade placed. Account balance and settlement status will sync shortly.')
+    window.clearTimeout(later.current)
+    // Release the Buy loading state as soon as Deriv confirms the contract.
+    // A balance refresh is useful, but should not add another Deriv round trip
+    // to the critical path of a successful purchase.
+    later.current = window.setTimeout(() => { refresh().catch(() => {}) }, 5000)
     }
   })
 
