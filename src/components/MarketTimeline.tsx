@@ -26,7 +26,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
         if(!alive)return
         setError('')
         socket?.send(JSON.stringify({active_symbols:'brief',req_id:1}))
-        socket?.send(JSON.stringify({ticks_history:symbol,count:120,end:'latest',style:'ticks',req_id:2}))
+        socket?.send(JSON.stringify({ticks_history:symbol,count:500,end:'latest',style:'ticks',req_id:2}))
         socket?.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:3}))
         socket?.send(JSON.stringify({contracts_for:symbol,req_id:4}))
       }
@@ -49,7 +49,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
             const historyTicks=prices.flatMap((quote:number,i:number)=>{
               const tick=parseTick(quote,times[i])
               return tick?[tick]:[]
-            }).slice(-180)
+            }).slice(-500)
             setTicks(historyTicks)
           }
           if(data.msg_type==='tick'&&data.tick){
