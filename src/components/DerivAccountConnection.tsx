@@ -10,18 +10,9 @@ type DerivAccount = {
   account_type: string | null
   balance: number | null
 }
-async function readableFunctionError(error: unknown, fallback: string): Promise<string> {
-  if (!error || typeof error !== 'object') return fallback
-  const value = error as { message?: string; context?: unknown }
-  const context = value.context
-  if (context && typeof context === 'object' && 'clone' in context && typeof (context as Response).clone === 'function') {
-    try {
-      const payload = await (context as Response).clone().json() as { error?: unknown; message?: unknown }
-      if (typeof payload?.error === 'string' && payload.error.trim()) return payload.error
-      if (typeof payload?.message === 'string' && payload.message.trim()) return payload.message
-    } catch { /* use the transport message below */ }
-  }
-  return typeof value.message === 'string' && value.message.trim() ? value.message : fallback
+async function readableFunctionError(_error: unknown, fallback: string): Promise<string> {
+  // Never render raw Edge Function, PostgREST, or provider diagnostics in the customer UI.
+  return fallback
 }
 
 type ConnectionStatus = {
@@ -53,7 +44,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     try {
       const { data, error } = await supabase.functions.invoke('deriv-oauth-status', { body: {} })
       if (error) throw new Error(await readableFunctionError(error, 'Could not load Deriv connection.'))
-      if (data?.error) throw new Error(data.error)
+      if (data?.error) throw new Error('Deriv connection is temporarily unavailable. Please try again.')
       setStatus({
         connected: data?.connected === true,
         expired: data?.expired === true,
@@ -66,7 +57,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
         tradingEnabled: false,
       })
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not load Deriv connection.')
+      setMessage('Could not load your Deriv connection. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -86,12 +77,12 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     void supabase.functions.invoke('deriv-oauth-config', { body: {} }).then(async ({ data, error }) => {
       if (!active) return
       if (error || data?.error || typeof data?.clientId !== 'string' || typeof data?.redirectUri !== 'string') {
-        setConfigError(data?.error || (error ? await readableFunctionError(error, 'Deriv authorization settings could not be loaded.') : 'Deriv authorization settings could not be loaded.'))
+        setConfigError('Deriv authorization is temporarily unavailable. Please try again later.')
       } else {
         setConfigError('')
       }
     }).catch(error => {
-      if (active) setConfigError(error instanceof Error ? error.message : 'Deriv authorization settings could not be loaded.')
+      if (active) setConfigError('Deriv authorization is temporarily unavailable. Please try again later.')
     })
     return () => { active = false }
   }, [userId])
@@ -124,7 +115,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     }).then(async ({ data, error }) => {
       if (!active) return
       if (error) throw new Error(await readableFunctionError(error, 'Deriv connection failed.'))
-      if (data?.error) throw new Error(data.error)
+      if (data?.error) throw new Error('Deriv connection could not be completed. Please try again.')
       setStatus({
         connected: data?.connected === true,
         accounts: Array.isArray(data?.accounts) ? data.accounts : [],
@@ -138,7 +129,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       setMessage(typeof data?.message === 'string' ? data.message : 'Deriv account connected securely.')
       if (data?.connected === true) void loadStatus()
     }).catch(error => {
-      if (active) setMessage(error instanceof Error ? error.message : 'Deriv connection failed. Start again.')
+      if (active) setMessage('Deriv connection could not be completed. Please try again.')
     }).finally(() => { if (active) setConnecting(false) })
     return () => { active = false }
   }, [userId])
@@ -165,12 +156,12 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       const { data, error } = await supabase.functions.invoke('deriv-oauth-start', { body: { state } })
       if (error) throw new Error(await readableFunctionError(error, 'Ricom could not register the secure connection attempt.'))
       if (data?.error || data?.registered !== true) {
-        throw new Error(data?.error || 'Ricom could not register the secure connection attempt.')
+        throw new Error('Ricom could not start the Deriv connection. Please try again.')
       }
       window.location.assign(authorizationUrl)
     } catch (error) {
       setConnecting(false)
-      setMessage(error instanceof Error ? error.message : 'Could not start the Deriv connection.')
+      setMessage('Could not start the Deriv connection. Please try again.')
     }
   }
 
