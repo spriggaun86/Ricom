@@ -1,0 +1,31 @@
+name: Ricom browser check
+
+# Builds the app, serves dist/ with the same security headers as public/_headers and loads it in
+# headless Chromium at desktop and phone width. Fails on CSP violations, console/network errors,
+# horizontal overflow, an empty tab, or a broken sign-in dialog.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Install Chromium
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Browser check
+        run: node scripts/browser-check.mjs
