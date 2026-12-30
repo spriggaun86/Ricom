@@ -4,7 +4,7 @@ import MarketTimeline from './MarketTimeline'
 
 type Account = { id: string; mode: 'demo' | 'real'; currency: string; balance: number }
 type Trade = { id: string; mode: string; symbol: string; contract_type: string; stake: number; status: string; profit: number | null; note: string | null }
-type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; problem?: string }
+type Status = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number; accountsLastCheckedAt?: string; problem?: string }
 type Order = { accountId: string; symbol: string; stake: number; duration: number; durationUnit: 't' | 'm' }
 // A quote carries the exact order it priced, so "Buy" can never send something different.
 type Quote = { order: Order; marketName: string; live: boolean; contractType: 'CALL' | 'PUT'; payout: number; price: number; currency: string; requestId: string }
@@ -34,7 +34,7 @@ export default function DerivTradingDesk() {
 
   const refresh = useCallback(async () => {
     const next = await call<Status>({ action: 'status' })
-    setStatus(next)
+    setStatus({ ...next, accountsLastCheckedAt: new Date().toISOString() })
     // Demo is always the default selection.
     setAccountId((current) => current || next.accounts.find((a) => a.mode === 'demo')?.id || '')
   }, [])
