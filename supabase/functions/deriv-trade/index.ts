@@ -243,7 +243,7 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     if (error instanceof Refused) {
       console.warn("deriv-trade refused:", error.message);
-      return reply({ error: error.message }, 502);
+      return reply({ error: "Deriv did not accept the request. Review your account and try again." }, 502);
     }
     console.error("deriv-trade failed", error instanceof Error ? error.name : "unknown");
     return reply({ error: "Deriv trading request failed." }, 500);
