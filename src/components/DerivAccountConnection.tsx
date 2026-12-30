@@ -57,7 +57,13 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     }
   }
 
-  useEffect(() => { void loadStatus() }, [userId])
+  useEffect(() => {
+    let active = true
+    const sync = () => { if (active) void loadStatus() }
+    sync()
+    const interval = window.setInterval(sync, 30000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [userId])
 
   useEffect(() => {
     if (!userId || !supabase) return
