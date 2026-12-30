@@ -582,6 +582,7 @@ export default function App() {
       latestPrice: prices.length ? prices[prices.length - 1] : null,
       recentObservations: prices,
       recentCandles: buildCandles(prices, 3).filter(candle => candle !== null).slice(-20),
+      quoteDecimals: selectedMarket.decimals,
       lastDigitAnalysis: runMode === 'live' ? analyzeLastDigits(prices, selectedMarket.decimals, 120) : null,
       strategy: {
         name: strategy.name,
