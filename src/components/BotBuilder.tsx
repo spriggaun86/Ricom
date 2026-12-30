@@ -49,7 +49,7 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
   const recentDigits = digits.slice(-windowSize)
   const currentShare = eventShare(recentDigits, contract, barrier)
   const currentCondition = recentDigits.length === windowSize && (comparison === 'below' ? currentShare <= threshold : currentShare >= threshold)
-  const valid = name.trim().length > 0 && Number(stake) >= 0.35 && Number.isFinite(Number(stake)) && Number(duration) >= 1 && Number.isInteger(Number(duration)) && Number(dailyLoss) > 0 && Number(maxTrades) >= 1 && Number.isInteger(Number(maxTrades)) && Number(maxLossStreak) >= 1 && Number.isInteger(Number(maxLossStreak))
+  const valid = name.trim().length > 0 && Number(stake) >= 0.35 && Number(stake) <= 10 && Number.isFinite(Number(stake)) && Number(duration) >= 1 && Number(duration) <= 10 && Number.isInteger(Number(duration)) && Number(dailyLoss) > 0 && Number(dailyLoss) <= 100 && Number(maxTrades) >= 1 && Number(maxTrades) <= 100 && Number.isInteger(Number(maxTrades)) && Number(maxLossStreak) >= 1 && Number(maxLossStreak) <= 10 && Number.isInteger(Number(maxLossStreak))
 
   const config = (): BotConfig => ({
     id: crypto.randomUUID(), name: name.trim().slice(0, 60), contract, barrier, window: windowSize, comparison, threshold,
@@ -124,17 +124,17 @@ export default function BotBuilder({ ticks, decimals, marketName, marketSymbol, 
             </div></article>
             <div className="bot-block-connector"/>
             <article className="bot-block bot-block-order"><div className="bot-block-label"><span>05</span><strong><CircleDollarSign size={13}/> TRADE PARAMETERS</strong><small>Order settings</small></div><div className="bot-block-content bot-block-fields">
-              <label>STAKE (ACCOUNT CURRENCY)<input type="number" min="0.35" step="0.01" value={stake} onChange={event => setStake(event.target.value)}/></label>
+              <label>STAKE (DEMO CURRENCY)<input type="number" min="0.35" step="0.01" value={stake} onChange={event => setStake(event.target.value)}/></label>
               <label>DURATION (TICKS)<input type="number" min="1" max="10" value={duration} onChange={event => setDuration(event.target.value)}/></label>
             </div></article>
             <div className="bot-block-connector"/>
             <article className="bot-block bot-block-risk"><div className="bot-block-label"><span>06</span><strong><ShieldCheck size={13}/> RISK GUARDS</strong><small>Stop conditions</small></div><div className="bot-block-content bot-block-fields bot-risk-fields">
               <label>DAILY LOSS LIMIT<input type="number" min="0.01" step="0.01" value={dailyLoss} onChange={event => setDailyLoss(event.target.value)}/></label>
-              <label>MAX CONTRACTS / DAY<input type="number" min="1" step="1" value={maxTrades} onChange={event => setMaxTrades(event.target.value)}/></label>
-              <label>STOP AFTER LOSSES<input type="number" min="1" step="1" value={maxLossStreak} onChange={event => setMaxLossStreak(event.target.value)}/></label>
+              <label>MAX CONTRACTS / DAY<input type="number" min="1" max="100" step="1" value={maxTrades} onChange={event => setMaxTrades(event.target.value)}/></label>
+              <label>STOP AFTER LOSSES<input type="number" min="1" max="10" step="1" value={maxLossStreak} onChange={event => setMaxLossStreak(event.target.value)}/></label>
             </div></article>
             <div className="bot-block-connector"/>
-            <div className="bot-block-loop"><GitBranch size={13}/> Repeat after each completed contract, only while risk limits allow.</div>
+            <div className="bot-block-loop"><GitBranch size={13}/> Repeat block preview · execution remains disabled until the Deriv digit-order adapter is verified.</div>
           </div>
         </div>
         <aside className="bot-builder-sidebar">
