@@ -183,9 +183,12 @@ Deno.serve(async (req: Request) => {
     if (!account) return reply({ error: "That Deriv account is not connected to your Ricom profile." }, 403);
     if (account.mode === "real" && !liveOn) return reply({ error: "Live trading is switched off. Use a demo account." }, 403);
     const { symbol, contractType, stake, duration, durationUnit } = input;
+    const barrierOffset = input.barrierOffset === undefined ? 0 : input.barrierOffset;
     if (!/^[A-Za-z0-9_]{2,30}$/.test(symbol) || !["CALL", "PUT"].includes(contractType) ||
         typeof stake !== "number" || !(stake > 0) || stake > maxStake || Math.round(stake * 100) / 100 !== stake ||
-        !Number.isInteger(duration) || duration < 1 || duration > 60 || !["t", "m"].includes(durationUnit)) {
+        !Number.isInteger(duration) || duration < 1 || duration > 60 || !["t", "m"].includes(durationUnit) ||
+        typeof barrierOffset !== "number" || !Number.isFinite(barrierOffset) || barrierOffset < 0 || barrierOffset > 100 ||
+        (barrierOffset > 0 && durationUnit !== "t")) {
       return reply({ error: "Check the trade details. Maximum stake is " + maxStake + "." }, 400);
     }
 
@@ -194,6 +197,7 @@ Deno.serve(async (req: Request) => {
       const quote = (await socket.call({
         proposal: 1, amount: stake, basis: "stake", contract_type: contractType, currency: account.currency,
         duration, duration_unit: durationUnit, underlying_symbol: symbol,
+        ...(barrierOffset > 0 ? { barrier: "+" + String(barrierOffset) } : {}),
       })).proposal;
       const payout = Number(quote?.payout), price = Number(quote?.ask_price);
       if (!quote?.id || !(price > 0) || price > stake || !(payout > price)) throw new Refused("Deriv returned an unusable quote.");
