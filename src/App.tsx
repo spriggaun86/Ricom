@@ -17,6 +17,7 @@ import PaperTradingDesk from './components/PaperTradingDesk'
 import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 import DerivAccountConnection from './components/DerivAccountConnection'
 import DerivTradingDesk from './components/DerivTradingDesk'
+import LastDigitAnalyzer from './components/LastDigitAnalyzer'
 
 type Strategy = {
   id: string
@@ -124,7 +125,7 @@ export default function App() {
   const [tickSequence, setTickSequence] = useState(sampleTicks)
   const [runMode, setRunMode] = useState<'demo' | 'live'>('demo')
   const [marketTicks, setMarketTicks] = useState<number[]>([])
-  const [selectedMarket, setSelectedMarket] = useState({ symbol: '1HZ100V', name: 'Volatility 100 (1s) Index' })
+  const [selectedMarket, setSelectedMarket] = useState({ symbol: '1HZ100V', name: 'Volatility 100 (1s) Index', decimals: 2 })
   const [running, setRunning] = useState(false)
   const [lastRunReport, setLastRunReport] = useState<{summary:string;signal:boolean;percent:number;resolved:number;favorable:number;signals:number;candles:number;observations:number;quality:string;indicator:string;changePercent:number;horizon:number}|null>(null)
   const [runMessage, setRunMessage] = useState('Ready to test a tick sequence')
@@ -290,6 +291,7 @@ export default function App() {
   const hasProAccess = isAdmin || activeSubscription
   const nav = [
     { label: 'Overview', icon: LayoutDashboard },
+    { label: 'Digit Intelligence', icon: Activity },
     { label: 'Strategy builder', icon: SlidersHorizontal },
     { label: 'Simulation lab', icon: FlaskConical },
     { label: 'Paper trading', icon: TrendingUp },
@@ -565,13 +567,14 @@ export default function App() {
       setAssistantOpen(true)
       return
     }
-    const prices = (runMode === 'live' ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
+    const assistantUsesLiveFeed = runMode === 'live' || activeTab === 'Digit Intelligence'
+    const prices = (assistantUsesLiveFeed ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
       .filter(value => Number.isFinite(value) && value > 0).slice(-120)
     const context = {
-      mode: runMode,
-      market: runMode === 'live' ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
-      marketSymbol: runMode === 'live' ? selectedMarket.symbol : 'SAMPLE',
-      marketDataStatus: runMode === 'live'
+      mode: assistantUsesLiveFeed ? 'live' : 'demo',
+      market: assistantUsesLiveFeed ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
+      marketSymbol: assistantUsesLiveFeed ? selectedMarket.symbol : 'SAMPLE',
+      marketDataStatus: assistantUsesLiveFeed
         ? (quoteFresh
           ? 'Deriv public market feed selected; fresh live ticks are arriving, but this request does not include an independently verified quote timestamp.'
           : 'Deriv public market feed selected, but it is currently disconnected or stale; the observations below may be out of date.')
@@ -579,6 +582,7 @@ export default function App() {
       latestPrice: prices.length ? prices[prices.length - 1] : null,
       recentObservations: prices,
       recentCandles: buildCandles(prices, 3).filter(candle => candle !== null).slice(-20),
+      quoteDecimals: selectedMarket.decimals,
       strategy: {
         name: strategy.name,
         ruleType: strategy.ruleType,
@@ -740,8 +744,9 @@ export default function App() {
             <div className="stat-card"><div className="stat-top"><span>NO SIGNAL</span><Activity size={17}/></div><div className="stat-value">{noSignalCount}</div><div className="stat-foot"><span>Below threshold</span><span>Rule test results</span></div></div>
             <div className="stat-card"><div className="stat-top"><span>SAMPLE FOLLOW-THROUGH</span><TrendingUp size={17}/></div><div className="stat-value">{followThrough === null ? '—' : followThrough}<small>{followThrough === null ? '' : '%'}</small></div><div className="stat-foot"><span>{evaluatedSignals} signals tested · {favorableSignals}/{resolvedSignals} moved as selected</span><span>Supplied data only</span></div></div>
           </section>}
-          {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''}`}>
+          {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading' || activeTab === 'Digit Intelligence') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''} ${activeTab === 'Digit Intelligence' ? 'digit-grid' : ''}`}>
             <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} onFreshnessChange={setQuoteFresh} />
+            {activeTab === 'Digit Intelligence' && <LastDigitAnalyzer ticks={marketTicks} decimals={selectedMarket.decimals} marketName={selectedMarket.name} marketSymbol={selectedMarket.symbol} feedFresh={quoteFresh} />}
             {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={quoteFresh && marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
             {activeTab === 'Simulation lab' && <CandleChart prices={runMode === 'live' ? marketTicks : tickSequence.split(/[，,\s]+/).filter(Boolean).map(Number)} />}
             {activeTab === 'Simulation lab' && <HistoricalBacktest symbol={selectedMarket.symbol} marketName={selectedMarket.name} rule={strategy.ruleType} direction={strategy.direction} expiryCandles={strategy.duration} />}
