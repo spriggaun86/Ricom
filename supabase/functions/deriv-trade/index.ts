@@ -15,7 +15,7 @@ const limit = (name: string, fallback: number) => {
   return Number.isFinite(value) && value > 0 ? value : 0;
 };
 const decodeKey = (value: string) => {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const normalized = value.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 };
@@ -24,7 +24,7 @@ class Refused extends Error {}
 async function rest(token: string, url: string, method = "GET"): Promise<Json> {
   const res = await fetch(url, {
     method,
-    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+    headers: { Authorization: "Bearer " + token, "Deriv-App-ID": env("DERIV_OAUTH_CLIENT_ID"), Accept: "application/json" },
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) {
@@ -94,9 +94,13 @@ Deno.serve(async (req: Request) => {
     if (!authorization.startsWith("Bearer ")) return reply({ error: "Sign in first." }, 401);
     const supabaseUrl = env("SUPABASE_URL"), anonKey = env("SUPABASE_ANON_KEY");
     const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY"), encryptionKey = env("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
-    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey) return reply({ error: "Customer Deriv authorization is not configured." }, 503);
-    const key = decodeKey(encryptionKey);
-    if (key.length !== 32) return reply({ error: "Deriv token encryption is not configured correctly." }, 503);
+    if (!supabaseUrl || !anonKey || !serviceKey || !encryptionKey || !env("DERIV_OAUTH_CLIENT_ID")) return reply({ error: "Customer Deriv authorization is not configured." }, 503);
+    let key: Uint8Array | null = null;
+    try { key = decodeKey(encryptionKey); } catch { /* reported below */ }
+    if (key?.length !== 32) {
+      console.error("Deriv token encryption key is not a Base64-encoded 32-byte key");
+      return reply({ error: "Replace the RICOM_DERIV_TOKEN_ENCRYPTION_KEY secret with a Base64-encoded 32-byte key." }, 503);
+    }
 
     const userClient = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },

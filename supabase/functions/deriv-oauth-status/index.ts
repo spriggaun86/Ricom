@@ -9,7 +9,11 @@ const allowedOrigins = new Set([
   ...(Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((v) => v.trim()).filter((v) => v.startsWith("https://")),
 ]);
 const decodeKey = (value: string) => {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const compact = value.trim().replace(/\s+/g, "");
+  const normalized = compact.replace(/-/g, "+").replace(/_/g, "/");
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized) || normalized.length % 4 === 1) {
+    throw new Error("Invalid encryption key encoding");
+  }
   const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 };
@@ -37,18 +41,26 @@ Deno.serve(async (req: Request) => {
     const anon = Deno.env.get("SUPABASE_ANON_KEY");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const keyText = Deno.env.get("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
+    const appId = Deno.env.get("DERIV_OAUTH_CLIENT_ID")?.trim();
     const missing = [
       !url && "SUPABASE_URL",
       !anon && "SUPABASE_ANON_KEY",
       !service && "SUPABASE_SERVICE_ROLE_KEY",
       !keyText && "RICOM_DERIV_TOKEN_ENCRYPTION_KEY",
+      !appId && "DERIV_OAUTH_CLIENT_ID",
     ].filter(Boolean);
     if (missing.length) {
       console.error("Deriv connection configuration missing environment variables", missing);
       return json({ error: "Deriv connection server configuration is incomplete. Missing: " + missing.join(", ") }, headers, 503);
     }
-    const key = decodeKey(keyText!);
-    if (key.length !== 32) return json({ error: "Deriv connection is not configured correctly." }, headers, 503);
+    let key: Uint8Array;
+    try {
+      key = decodeKey(keyText!);
+    } catch {
+      console.error("Deriv token encryption key is not valid Base64");
+      return json({ error: "Deriv connection encryption key is invalid. Replace RICOM_DERIV_TOKEN_ENCRYPTION_KEY with a Base64-encoded 32-byte key." }, headers, 503);
+    }
+    if (key.length !== 32) return json({ error: "Deriv connection encryption key must decode to exactly 32 bytes." }, headers, 503);
 
     const auth = createClient(url!, anon!, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -81,7 +93,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const response = await fetch("https://api.derivws.com/trading/v1/options/accounts", {
-      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      headers: { Authorization: "Bearer " + token, "Deriv-App-ID": appId!, Accept: "application/json" },
       signal: AbortSignal.timeout(10000),
     });
     if (response.status === 403) {
@@ -96,7 +108,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!response.ok) {
       console.warn("Deriv account list request failed", response.status);
-      return json({ error: "Deriv could not return your account list. Try refreshing shortly." }, headers, 502);
+      return json({ error: "Deriv could not return your account list (HTTP " + response.status + ")." }, headers, 502);
     }
 
     const accounts = safeDerivAccounts(await response.json());
