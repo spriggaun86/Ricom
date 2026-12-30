@@ -799,7 +799,7 @@ export default function App() {
           {authView === 'reset' && <div className="auth-switch"><button type="button" onClick={() => { setAuthMode('signin'); setAuthMessage('') }}>Back to sign in</button></div>}
           {authView === 'otp' && <div className="auth-switch"><button type="button" onClick={() => void resendCode()} disabled={authBusy}>Resend code</button> · <button type="button" onClick={() => { setAwaitingEmailOtp(false); setEmailOtp(''); setAuthMessage('') }}>Back to sign in</button></div>}
           <small className="auth-note">Account access syncs your strategy settings and plan status. Connect Deriv from Settings after signing in.</small>
-          <button type="button" className="button button-secondary auth-submit" onClick={() => { setAuthOpen(false); setActiveTab('Settings') }}>Connect Deriv</button>
+          <button type="button" className="button button-secondary auth-submit" onClick={() => { setAuthMode('signin'); setAuthMessage('Sign in to Ricom first. Then open Settings and select Connect Deriv.') }}>Connect Deriv</button>
         </div>
       </div>}
     </div>
