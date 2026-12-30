@@ -1,5 +1,5 @@
 name: Ricom smoke test
-# Manual run after a deploy, plus an hourly uptime check once the SITE_URL repository variable is set
+# Manual run after a deploy, plus an hourly uptime check of the production Worker URL by default.
 # (Settings → Secrets and variables → Actions → Variables → SITE_URL = https://your-production-url).
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
           INPUT_URL: ${{ github.event.inputs.url }}
           VAR_URL: ${{ vars.SITE_URL }}
         run: |
-          url="${INPUT_URL:-$VAR_URL}"
+          url="${INPUT_URL:-${VAR_URL:-https://ricom.mrcarguy254.workers.dev}}"
           if [ -z "$url" ]; then echo "No URL configured; skipping."; echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "url=$url" >> "$GITHUB_OUTPUT"; fi
       - name: Smoke test
         if: steps.target.outputs.skip != 'true'
