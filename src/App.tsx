@@ -18,7 +18,6 @@ import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 import DerivAccountConnection from './components/DerivAccountConnection'
 import DerivTradingDesk from './components/DerivTradingDesk'
 import LastDigitAnalyzer from './components/LastDigitAnalyzer'
-import { analyzeLastDigits } from './lib/lastDigitAnalyzer'
 
 type Strategy = {
   id: string
@@ -583,7 +582,6 @@ export default function App() {
       recentObservations: prices,
       recentCandles: buildCandles(prices, 3).filter(candle => candle !== null).slice(-20),
       quoteDecimals: selectedMarket.decimals,
-      lastDigitAnalysis: runMode === 'live' ? analyzeLastDigits(prices, selectedMarket.decimals, 120) : null,
       strategy: {
         name: strategy.name,
         ruleType: strategy.ruleType,
