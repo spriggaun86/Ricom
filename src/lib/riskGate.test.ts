@@ -77,4 +77,30 @@ describe('evaluateOrderRisk', () => {
       'invalid_equity', 'invalid_dailyLoss', 'invalid_max_stake_percent',
     ]))
   })
+
+  it('fails closed when security flags are missing or are not actual booleans', () => {
+    const malformed = {
+      ...safeDemo,
+      accountVerified: 'true',
+      emergencyStop: 'false',
+      tradingEnabled: 1,
+    } as unknown as RiskGateInput
+    const result = evaluateOrderRisk(malformed)
+    expect(result.allowed).toBe(false)
+    expect(result.reasons).toEqual(expect.arrayContaining([
+      'invalid_accountVerified', 'invalid_emergencyStop', 'invalid_tradingEnabled',
+    ]))
+  })
+
+  it('rejects fractional contract and consecutive-loss counters', () => {
+    const result = evaluateOrderRisk({
+      ...safeDemo, openContractCount: 0.5, maxOpenContracts: 3.2,
+      consecutiveLosses: 1.5, maxConsecutiveLosses: 4.5,
+    })
+    expect(result.allowed).toBe(false)
+    expect(result.reasons).toEqual(expect.arrayContaining([
+      'invalid_openContractCount', 'invalid_maxOpenContracts',
+      'invalid_consecutiveLosses', 'invalid_maxConsecutiveLosses',
+    ]))
+  })
 })
