@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
     try {
       list = await accounts(token);
     } catch (error) {
-      return reply({ error: error instanceof Refused ? error.message : "Could not verify your Deriv accounts." }, 403);
+      return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
     }
 
     if (input.action === "status") {
