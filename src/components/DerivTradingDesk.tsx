@@ -124,6 +124,7 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
           <button className="button button-secondary" disabled={busy || !connected} onClick={() => run(refresh)}> <span>↻</span> Sync balances now</button>
         </div>
       </section>
+      <MarketTimeline onMarketChange={pickMarket} />
       <section className="panel payment-panel">
         <div className="panel-heading">
           <div><div className="panel-kicker">YOUR DERIV ACCOUNT</div><h2>Trade Rise / Fall</h2></div>
@@ -194,7 +195,6 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
           <strong>{t.status === 'settled' ? `${(t.profit ?? 0) >= 0 ? '+' : ''}${t.profit}` : t.note || t.status}</strong>
         </div>) : <p className="billing-footnote">No trades yet.</p>}
       </section>
-      <MarketTimeline onMarketChange={pickMarket} />
     </>
   )
 }
