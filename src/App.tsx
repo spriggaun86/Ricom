@@ -103,7 +103,7 @@ const sampleTicks = Array.from({ length: 360 }, (_, i) => (100 + Math.sin(i / 6)
 export default function App() {
   const [session, setSession] = useState<any>(null)
   const [authOpen, setAuthOpen] = useState(false)
-  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset' | 'recovery'>('signup')
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset' | 'recovery'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
@@ -317,14 +317,19 @@ export default function App() {
       return
     }
     const payload = { user_id: session.user.id, name: strategy.name.trim(), broker: 'deriv', market: runMode === 'live' ? 'Deriv live market data' : 'Demo sample market', config, updated_at: new Date().toISOString() }
-    const result = strategy.id !== 'draft' && !strategy.id.startsWith('local-')
-      ? await supabase.from('strategies').update(payload).eq('id', strategy.id).select().single()
-      : await supabase.from('strategies').insert(payload).select().single()
-    if (result.error) { setRunMessage(`Could not save strategy: ${result.error.message}`); return }
-    const saved = { ...strategy, id: result.data.id }
-    setStrategy(saved)
-    setStrategies(current => [saved, ...current.filter(item => item.id !== saved.id)])
-    setRunMessage('Strategy saved to your account.')
+    try {
+      const result = strategy.id !== 'draft' && !strategy.id.startsWith('local-')
+        ? await supabase.from('strategies').update(payload).eq('id', strategy.id).select().single()
+        : await supabase.from('strategies').insert(payload).select().single()
+      if (result.error) { setRunMessage(`Could not save strategy: ${result.error.message}`); return }
+      const saved = { ...strategy, id: result.data.id }
+      setStrategy(saved)
+      setStrategies(current => [saved, ...current.filter(item => item.id !== saved.id)])
+      setRunMessage('Strategy saved to your account.')
+    } catch (error) {
+      setRunMessage(error instanceof Error ? `Could not save strategy: ${error.message}` : 'Could not save strategy. Check your connection and try again.')
+    }
+    return
   }
 
   const deleteStrategy = async (item: Strategy) => {
