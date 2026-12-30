@@ -24,6 +24,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
   const [status, setStatus] = useState<BrokerStatus | null>(null)
   const [accountId, setAccountId] = useState('')
   const [stake, setStake] = useState('0.35')
+  const [barrierOffset, setBarrierOffset] = useState('1')
   const [duration, setDuration] = useState('5')
   const [confirmations, setConfirmations] = useState('2')
   const [maxTrades, setMaxTrades] = useState('5')
@@ -71,7 +72,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     Number.isInteger(Number(duration)) && Number(duration) >= 1 && Number(duration) <= 60 &&
     Number.isInteger(Number(confirmations)) && Number(confirmations) >= 1 && Number(confirmations) <= 10 &&
     Number.isInteger(Number(maxTrades)) && Number(maxTrades) >= 1 && Number(maxTrades) <= 20 &&
-    Number.isFinite(Number(maxLoss)) && Number(maxLoss) > 0
+    Number.isFinite(Number(maxLoss)) && Number(maxLoss) > 0 && Number.isFinite(Number(barrierOffset)) && Number(barrierOffset) > 0 && Number(barrierOffset) <= 100
   const maxStake = status?.maxStake ?? 0
   const stakeAllowed = Number(stake) <= maxStake
   const canStart = hasProAccess && Boolean(demoAccount) && status?.tradingOn === true && feedFresh && ticks.length >= 2 &&
@@ -112,7 +113,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     inFlight.current = true
     setBusy(true)
     const opposite: Direction = direction === 'CALL' ? 'PUT' : 'CALL'
-    const order = { accountId: demoAccount.id, symbol: marketSymbol, stake: Number(stake), duration: Number(duration), durationUnit: 't' as const }
+    const order = { accountId: demoAccount.id, symbol: marketSymbol, stake: Number(stake), duration: Number(duration), durationUnit: 't' as const, barrierOffset: Number(barrierOffset) }
     try {
       addLog('signal', directionLabel(direction) + ' confirmed. HL Pro XML requests a Higher + Lower pair; Ricom limits this to one pair per directional streak.')
       const [primaryQuote, hedgeQuote] = await Promise.all([
@@ -217,6 +218,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
             <label>STAKE PER CONTRACT <div className="hlpro-input"><span>{demoAccount?.currency || 'USD'}</span><input type="number" min="0.35" max={maxStake || 100} step="0.01" value={stake} onChange={e => setStake(e.target.value)} /></div></label>
             <label>CONTRACT DURATION <div className="hlpro-input"><input type="number" min="1" max="60" step="1" value={duration} onChange={e => setDuration(e.target.value)}/><span>ticks</span></div></label>
             <label>REQUIRED CONFIRMATION <div className="hlpro-input"><input type="number" min="1" max="10" step="1" value={confirmations} onChange={e => setConfirmations(e.target.value)}/><span>ticks</span></div></label>
+            <label>PAIR BARRIER OFFSET <div className="hlpro-input"><span>+</span><input type="number" min="0.01" max="100" step="0.01" value={barrierOffset} onChange={e => setBarrierOffset(e.target.value)}/></div></label>
             <label>MAX PAIRED ENTRIES / SESSION <div className="hlpro-input"><input type="number" min="1" max="20" step="1" value={maxTrades} onChange={e => setMaxTrades(e.target.value)}/><span>orders</span></div></label>
             <label>SESSION LOSS STOP <div className="hlpro-input"><span>{demoAccount?.currency || 'USD'}</span><input type="number" min="0.01" step="0.01" value={maxLoss} onChange={e => setMaxLoss(e.target.value)}/></div></label>
           </div>
