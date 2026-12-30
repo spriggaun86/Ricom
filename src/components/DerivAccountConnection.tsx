@@ -128,7 +128,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       const authorizationUrl = await beginDerivOAuth({
         clientId,
         redirectUri,
-        scopes: ['account_manage'],
+        scopes: ['trade'],
       })
       const state = new URL(authorizationUrl).searchParams.get('state')
       if (!state) throw new Error('Ricom could not create a secure Deriv authorization state.')
