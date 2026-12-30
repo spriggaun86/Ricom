@@ -127,6 +127,7 @@ export default function App() {
   const [tickSequence, setTickSequence] = useState(sampleTicks)
   const [runMode, setRunMode] = useState<'demo' | 'live'>('demo')
   const [marketTicks, setMarketTicks] = useState<number[]>([])
+  const [marketTickRevision, setMarketTickRevision] = useState(0)
   const [selectedMarket, setSelectedMarket] = useState({ symbol: '1HZ100V', name: 'Volatility 100 (1s) Index', decimals: 2 })
   const [running, setRunning] = useState(false)
   const [lastRunReport, setLastRunReport] = useState<{summary:string;signal:boolean;percent:number;resolved:number;favorable:number;signals:number;candles:number;observations:number;quality:string;indicator:string;changePercent:number;horizon:number}|null>(null)
@@ -308,7 +309,7 @@ export default function App() {
     { label: 'Plans & billing', icon: CreditCard },
     ...(isAdmin ? [{ label: 'Admin console', icon: ShieldCheck }] : []),
   ]
-  if (hasProAccess) nav.unshift({ label: 'Live trading', icon: Zap })
+  if (hasProAccess) nav.unshift({ label: 'Automation', icon: Bot }, { label: 'Live trading', icon: Zap })
   const currentPlanLabel = subscriptionLoading ? 'Checking…' : isAdmin ? 'Admin · Full access' : activeSubscription ? 'Pro' : 'Free'
   const updateStrategy = (patch: Partial<Strategy>) => setStrategy(current => ({ ...current, ...patch }))
 
@@ -575,7 +576,7 @@ export default function App() {
       setAssistantOpen(true)
       return
     }
-    const assistantUsesLiveFeed = runMode === 'live' || activeTab === 'Digit Intelligence' || activeTab === 'Bot Builder'
+    const assistantUsesLiveFeed = runMode === 'live' || activeTab === 'Digit Intelligence' || activeTab === 'Bot Builder' || activeTab === 'Automation'
     const prices = (assistantUsesLiveFeed ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
       .filter(value => Number.isFinite(value) && value > 0).slice(-120)
     const context = {
@@ -754,7 +755,7 @@ export default function App() {
             <div className="stat-card"><div className="stat-top"><span>SAMPLE FOLLOW-THROUGH</span><TrendingUp size={17}/></div><div className="stat-value">{followThrough === null ? '—' : followThrough}<small>{followThrough === null ? '' : '%'}</small></div><div className="stat-foot"><span>{evaluatedSignals} signals tested · {favorableSignals}/{resolvedSignals} moved as selected</span><span>Supplied data only</span></div></div>
           </section>}
           {(activeTab === 'Overview' || activeTab === 'Strategy builder' || activeTab === 'Simulation lab' || activeTab === 'Paper trading' || activeTab === 'Digit Intelligence' || activeTab === 'Bot Builder') && <div className={`dashboard-grid ${activeTab === 'Strategy builder' ? 'builder-only' : ''} ${activeTab === 'Simulation lab' ? 'lab-grid' : ''} ${activeTab === 'Paper trading' ? 'paper-grid' : ''} ${activeTab === 'Digit Intelligence' ? 'digit-grid' : ''} ${activeTab === 'Bot Builder' ? 'bot-builder-grid' : ''}`}>
-            <MarketTimeline onTicksChange={setMarketTicks} onMarketChange={setSelectedMarket} onFreshnessChange={setQuoteFresh} />
+            <MarketTimeline onTicksChange={setMarketTicks} onTick={() => setMarketTickRevision(value => value + 1)} onMarketChange={setSelectedMarket} onFreshnessChange={setQuoteFresh} />
             {activeTab === 'Digit Intelligence' && <LastDigitAnalyzer ticks={marketTicks} decimals={selectedMarket.decimals} marketName={selectedMarket.name} marketSymbol={selectedMarket.symbol} feedFresh={quoteFresh} />}
             {activeTab === 'Bot Builder' && <HLProBotDesk ticks={marketTicks} marketName={selectedMarket.name} marketSymbol={selectedMarket.symbol} feedFresh={quoteFresh} hasProAccess={hasProAccess} isAdmin={isAdmin} />}
             {activeTab === 'Paper trading' && <><SafeDisconnectPanel userId={session?.user?.id || null} marketSymbol={selectedMarket.symbol} onBlockedChange={setSafeDisconnectBlocked} /><PaperTradingDesk price={quoteFresh && marketTicks.length ? marketTicks[marketTicks.length - 1] : null} symbol={selectedMarket.symbol} marketName={selectedMarket.name} entriesBlocked={safeDisconnectBlocked} /></>}
