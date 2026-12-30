@@ -311,3 +311,82 @@ body{font-size:14px;background:radial-gradient(ellipse at 78% -10%,#392316 0%,tr
 .deriv-safety-note{display:flex;align-items:flex-start;gap:8px;color:#a9947d;font-size:8px;line-height:1.65}
 .deriv-safety-note svg{flex:0 0 15px;color:#8fc5a1}
 @media(max-width:620px){.deriv-account-card{align-items:flex-start;flex-wrap:wrap}.deriv-account-balance{width:100%;padding-left:45px;text-align:left}.deriv-connect-actions{align-items:stretch}.deriv-connect-actions .button{flex:1}.deriv-provider-link{margin-left:0}}
+
+
+/* Ricom commercial light theme — warm white, charcoal and Deriv-inspired orange */
+:root{
+  color-scheme:light;
+  --bg:#fffaf5;
+  --panel:#ffffff;
+  --panel2:#fff4e9;
+  --line:#f0dfcf;
+  --muted:#817467;
+  --text:#24201c;
+  --purple:#e87522;
+  --green:#23865a;
+  --red:#d94b43;
+  --warm:#f47721;
+}
+body{background:#fffaf5;color:#24201c}
+.sidebar,.topbar{background:#fff!important;border-color:#f0dfcf!important;color:#24201c}
+.sidebar{box-shadow:2px 0 18px rgba(70,42,18,.035)}
+.brand,.topbar-left strong,.page-heading h1,.panel h2,.stat-value,.profile-info strong,.workspace-switch strong{color:#24201c}
+.brand-dot,.eyebrow,.nav-count{color:#ed741f}
+.brand-mark{background:#f47721;color:#fff}
+.workspace-switch,.stat-card,.panel{background:#fff;border-color:#f0dfcf;color:#24201c}
+.workspace-switch:hover,.nav-item:hover{background:#fff3e8;color:#2a211a}
+.workspace-avatar,.profile-avatar,.top-avatar{background:#fff0e3;color:#d96316;border-color:#f1d7bf}
+.nav-item{color:#76695e}
+.nav-item.active{background:#fff0e3;color:#d96316}
+.workspace-label,.nav-label,.panel-kicker,.stat-top,.field-group label,.page-heading p,.stat-foot,.field-hint,.billing-footnote,.profile-info small,.workspace-switch small{color:#817467}
+.button-primary{background:#f47721;color:#fff;border-color:#f47721}
+.button-primary:hover{background:#df6415}
+.button-secondary{background:#fff;border-color:#e9d7c6;color:#4a3c31}
+.button-secondary:hover{border-color:#f47721;color:#c65b13;background:#fff8f1}
+.notice{background:#fff5eb;border-color:#f2d9c2}
+.notice-icon,.notice strong{color:#d96316}
+.notice span{color:#79685a}
+.demo-pill{background:#fff5eb;border-color:#f2d9c2;color:#b95b1b}
+.security-card{background:#f0faf4;border-color:#cde8d7}
+.security-card strong{color:#285b40}
+.security-card small{color:#557b63}
+.status-dot,.live-indicator span,.demo-pill span,.synthetic-tag span,.message-dot{background:#269765;box-shadow:0 0 7px #26976535}
+.live-indicator{color:#557b63}
+.icon-btn{color:#817467}
+.icon-btn:hover{background:#fff0e3;color:#c65b13}
+.topbar-left,.topbar-right{color:#817467}
+.stat-value small,.chart-summary strong{color:#62564c}
+.neutral-tag{background:#fff0e3;color:#b95b1b}
+.chart-wrap{background:repeating-linear-gradient(to bottom,transparent 0,transparent 47px,#f3e7dc 48px)}
+.chart-y-labels,.chart-x-labels{color:#958477}
+.chart-foot{border-color:#f0dfcf;color:#817467}
+.legend-line{background:#f47721}
+.builder-icon{background:#fff0e3;color:#d96316}
+.field-group>input:not([type=range]),.auth-modal input,.select-field,.rule-select,.number-field input,.mode-switch,.direction-toggle,.select-like{background:#fff;color:#29231e;border-color:#e8d7c6}
+.field-group input:focus,.auth-modal input:focus{border-color:#f47721}
+.field-group input[type=range]{accent-color:#f47721}
+.field-hint{color:#88796c}
+.settings-row{border-color:#f0dfcf;color:#4a3c31}
+.empty-state,.run-message{color:#817467}
+.payment-panel,.billing-page .panel{background:#fff;border-color:#f0dfcf}
+.billing-status{background:#fff2e7;border-color:#f1d4b9;color:#b95b1b}
+.billing-status.active{background:#eff9f3;border-color:#cce8d6;color:#23865a}
+.market-error,.safe-error{color:#c63f38}
+.safe-state{background:#fff2e7;color:#b95b1b;border-color:#f1d4b9}
+.safe-state.active{background:#eff9f3;color:#23865a;border-color:#cce8d6}
+.safe-explainer,.safe-reason,.safe-entry-blocked{background:#fff6ed;color:#a85217;border-color:#f1d9c3}
+.safe-status-line,.admin-protection-row{border-color:#f0dfcf}
+.safe-status-line span,.admin-protection-row small{color:#817467}
+.fatal-screen{background:#fffaf5;color:#24201c}
+.fatal-card p{color:#817467}
+.payment-status{color:#b95b1b;border-color:#f1d4b9;background:#fff2e7}
+.deriv-connect-notice{background:#fff6ed;color:#a85217;border-color:#f1d9c3}
+.deriv-connected-banner{background:#eff9f3;color:#28744d;border-color:#cce8d6}
+.deriv-account-card{background:#fff;border-color:#f0dfcf}
+.deriv-account-icon{background:#fff0e3;color:#d96316}
+.deriv-account-balance strong{color:#29231e}
+.deriv-safety-note{color:#817467}
+@media(max-width:760px){
+  .sidebar{background:#fff!important;box-shadow:8px 0 30px rgba(50,30,15,.12)}
+  .topbar{background:#fff!important}
+}
