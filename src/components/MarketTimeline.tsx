@@ -12,6 +12,8 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
   const [status,setStatus]=useState<'connecting'|'live'|'offline'>('connecting')
   const [error,setError]=useState('')
   const [fresh,setFresh]=useState(false)
+  const [marketGroup,setMarketGroup]=useState('ALL')
+  const [marketSearch,setMarketSearch]=useState('')
   const lastLiveAt=useRef<number|null>(null)
   useEffect(()=>{
     let socket:WebSocket|undefined
@@ -101,13 +103,38 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
   const lastUpdate=current?.epoch?new Date(current.epoch*1000).toLocaleTimeString(): 'Waiting'
   const marketSymbols=symbols
   const selected=symbols.find(item=>item.symbol===symbol)
+  const marketGroups=[...new Set(marketSymbols.map(item=>item.market))]
+  const visibleMarkets=marketSymbols.filter(item=>
+    (marketGroup==='ALL'||item.market===marketGroup) &&
+    (!marketSearch.trim()||`${item.display_name} ${item.symbol}`.toLowerCase().includes(marketSearch.trim().toLowerCase()))
+  ).slice(0,80)
+  const groupLabel=(group:string)=>group==='ALL'?'All markets':group.replaceAll('_',' ')
   useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name})},[selected?.symbol,selected?.display_name,onMarketChange])
   const decimals=selected ? selected.decimals : 2
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER','DIGITMATCH','DIGITDIFF','DIGITOVER','DIGITUNDER','DIGITODD','DIGITEVEN'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
   return <section className="panel chart-panel market-timeline">
     <div className="panel-heading"><div><div className="panel-kicker">DERIV PUBLIC MARKET DATA</div><h2>Live market timeline</h2></div><span className={`market-status ${displayStatus}`}>{displayStatus==='live'?<Wifi size={13}/>:<WifiOff size={13}/>} {displayStatus==='live'?'LIVE FEED':displayStatus==='stale'?'STALE QUOTE':displayStatus.toUpperCase()}</span></div>
-    <div className="market-toolbar"><label>MARKET<select value={symbol} onChange={e=>setSymbol(e.target.value)}>{marketSymbols.map(item=><option key={item.symbol} value={item.symbol}>{item.display_name} · {item.market.replaceAll('_',' ')}</option>)}{!marketSymbols.length&&<option value={symbol}>Loading available markets…</option>}</select></label><span className="market-type">{selected ? selected.market.replaceAll('_',' ').toUpperCase() : 'LOADING SYMBOLS'}</span></div>
+    <div className="broker-market-browser">
+      <div className="broker-market-browser-head">
+        <div><strong>MARKET WATCH</strong><small>{marketSymbols.length ? `${marketSymbols.length} instruments available from Deriv` : 'Loading Deriv instruments…'}</small></div>
+        <input aria-label="Search markets" placeholder="Search symbol or market" value={marketSearch} onChange={e=>setMarketSearch(e.target.value)}/>
+      </div>
+      <div className="broker-market-filters" role="group" aria-label="Market categories">
+        <button type="button" className={marketGroup==='ALL'?'active':''} onClick={()=>setMarketGroup('ALL')}>All</button>
+        {marketGroups.map(group=><button type="button" key={group} className={marketGroup===group?'active':''} onClick={()=>setMarketGroup(group)}>{groupLabel(group)}</button>)}
+      </div>
+      <div className="broker-market-grid">
+        {visibleMarkets.map(item=><button type="button" key={item.symbol} className={item.symbol===symbol?'broker-market-card selected':'broker-market-card'} onClick={()=>setSymbol(item.symbol)}>
+          <span className="broker-market-card-top"><strong>{item.symbol}</strong><i>{item.symbol===symbol?'SELECTED':'OPEN'}</i></span>
+          <span className="broker-market-card-name">{item.display_name}</span>
+          <span className="broker-market-card-type">{groupLabel(item.market)}</span>
+          {item.symbol===symbol&&current&&<span className="broker-market-card-price">{current.quote.toFixed(item.decimals)}</span>}
+        </button>)}
+        {!visibleMarkets.length&&<div className="broker-market-empty">{marketSymbols.length?'No instruments match that search.':'Waiting for Deriv market list…'}</div>}
+      </div>
+      <div className="broker-market-selected"><span>SELECTED INSTRUMENT</span><strong>{selected?.display_name||symbol}</strong><small>{symbol} · {selected?groupLabel(selected.market):'Deriv market'}</small></div>
+    </div>
     <div className="market-price"><strong>{current?current.quote.toFixed(decimals):'—'}</strong><span className={change>=0?'positive-text':'negative-text'}>{current&&previous?`${change>=0?'+':''}${change.toFixed(decimals)}`:'Waiting for ticks'}</span></div>
     <div className="chart-wrap market-chart"><div className="chart-y-labels"><span>{max?max.toFixed(decimals):'—'}</span><span>{values.length?((max+min)/2).toFixed(decimals):'—'}</span><span>{min?min.toFixed(decimals):'—'}</span></div><svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Live Deriv market price chart"><polyline points={points} fill="none" stroke="#e99a57" strokeWidth="1.7" vectorEffect="non-scaling-stroke"/></svg><div className="chart-x-labels"><span>Oldest</span><span>Recent</span><span>Live</span></div></div>
     <div className="chart-foot"><span><i className="legend-line"/> {ticks.length} price observations</span><span>{selected?.submarket||'Deriv'} · public feed</span></div>
