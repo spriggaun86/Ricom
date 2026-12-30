@@ -390,3 +390,33 @@ body{background:#fffaf5;color:#24201c}
   .sidebar{background:#fff!important;box-shadow:8px 0 30px rgba(50,30,15,.12)}
   .topbar{background:#fff!important}
 }
+
+/* Livelier commercial dashboard and progression strategy lab */
+body{background:radial-gradient(ellipse at 82% 0%,#fff0df 0,transparent 34%),#fffaf5}
+.main-content{background:transparent}
+.page-heading{position:relative;padding:20px 22px;border:1px solid #f1ddc9;border-radius:16px;background:linear-gradient(115deg,#fff 0%,#fff7ef 58%,#ffead7 100%);box-shadow:0 12px 32px rgba(112,65,25,.055);overflow:hidden}
+.page-heading:after{content:"";position:absolute;width:190px;height:190px;right:-52px;top:-100px;border:26px solid rgba(244,119,33,.09);border-radius:50%;pointer-events:none}
+.stat-card{position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(80,48,22,.045);transition:transform .2s ease,box-shadow .2s ease}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(80,48,22,.075)}
+.stat-card:after{content:"";position:absolute;right:-22px;bottom:-34px;width:88px;height:88px;border-radius:50%;background:radial-gradient(circle,rgba(244,119,33,.13),transparent 68%);pointer-events:none}
+.panel{box-shadow:0 7px 22px rgba(80,48,22,.035);border-radius:14px}
+.button-primary{box-shadow:0 5px 14px rgba(244,119,33,.18)}
+.button-primary:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(244,119,33,.24)}
+.nav-item.active{box-shadow:inset 3px 0 #f47721}
+.progression-panel{grid-column:1/-1;display:grid;gap:15px}
+.progression-switch{display:flex;gap:6px;padding:5px;background:#fff4e9;border:1px solid #f0dfcf;border-radius:10px;width:max-content;max-width:100%}
+.progression-switch button{border:0;border-radius:7px;padding:9px 13px;background:transparent;color:#78695c;font-size:11px;font-weight:700;cursor:pointer}
+.progression-switch button.active{background:#f47721;color:#fff;box-shadow:0 3px 9px #f477212e}
+.progression-explainer{display:grid;gap:5px;padding:13px 15px;border:1px solid #f1d9c3;border-radius:10px;background:linear-gradient(100deg,#fff5eb,#fff)}
+.progression-explainer strong{font-size:12px;color:#a85217}.progression-explainer span{font-size:11px;color:#817467}
+.progression-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.progression-fields label{display:grid;gap:7px;color:#817467;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+.progression-fields input,.progression-panel .field-group>input{width:100%;min-width:0;border:1px solid #e8d7c6;border-radius:8px;background:#fff;padding:10px;color:#29231e;font-size:12px;outline:none}
+.progression-fields input:focus,.progression-panel .field-group>input:focus{border-color:#f47721;box-shadow:0 0 0 3px #f4772118}
+.progression-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.progression-summary>div{display:grid;gap:7px;padding:13px;border:1px solid #f0dfcf;border-radius:10px;background:#fff}
+.progression-summary small{font-size:9px;color:#817467;font-weight:800;letter-spacing:.5px}.progression-summary strong{font-size:19px;font-weight:700;font-family:'DM Mono',monospace;color:#29231e}
+.progression-table{overflow:auto;border:1px solid #f0dfcf;border-radius:10px;background:#fff}
+.progression-row{display:grid;grid-template-columns:.45fr .8fr 1fr 1fr 1fr;gap:10px;align-items:center;padding:10px 13px;border-bottom:1px solid #f4e9df;font:11px 'DM Mono',monospace;color:#4d4036}
+.progression-row:last-child{border-bottom:0}.progression-head{background:#fff5eb;color:#8c6d54;font:800 9px system-ui;letter-spacing:.5px}
+@media(max-width:640px){.progression-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.progression-summary{grid-template-columns:1fr}.progression-row{grid-template-columns:.35fr .8fr 1fr 1fr 1fr;gap:6px;padding:9px;font-size:10px}.page-heading{padding:16px}}
