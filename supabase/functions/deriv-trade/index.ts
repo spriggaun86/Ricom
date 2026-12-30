@@ -137,14 +137,12 @@ Deno.serve(async (req: Request) => {
     const maxStake = limit("DERIV_MAX_STAKE", 1);
     const maxDailyLoss = limit("DERIV_MAX_DAILY_LOSS", 5);
     const maxDailyTrades = Math.min(100, Math.floor(limit("DERIV_MAX_DAILY_TRADES", 20)));
-    let list: Awaited<ReturnType<typeof accounts>>;
-    try {
-      list = await accounts(token);
-    } catch (error) {
-      return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
-    }
+    if (input.action !== "status" && input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
 
+    let list: Awaited<ReturnType<typeof accounts>>;
     if (input.action === "status") {
+      try { list = await accounts(token); }
+      catch { return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403); }
       const { data: open } = await db.from("deriv_trades").select("id,account_id,mode,contract_id")
         .eq("user_id", user.id).eq("status", "open").limit(10);
       // Reuse one authenticated Deriv WebSocket per account instead of creating
@@ -179,10 +177,15 @@ Deno.serve(async (req: Request) => {
       return reply({ accounts: list, trades: trades ?? [], tradingOn, liveOn, maxStake, maxDailyLoss, maxDailyTrades, tradingEnabled: false });
     }
 
-    if (input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
-
-    // Entitlement is checked server-side; hiding the tab is not an access control.
-    const { data: isAdmin, error: roleError } = await userClient.rpc("is_ricom_admin");
+    // Account verification and admin-role lookup are independent network calls.
+    // Run them together so trade setup doesn't pay their latencies sequentially.
+    const [accountResult, roleResult] = await Promise.all([
+      accounts(token).then(value => ({ value, error: null as unknown })).catch(error => ({ value: null, error })),
+      userClient.rpc("is_ricom_admin"),
+    ]);
+    if (accountResult.error || !accountResult.value) return reply({ error: "Could not verify your Deriv accounts. Please try again." }, 403);
+    list = accountResult.value;
+    const { data: isAdmin, error: roleError } = roleResult;
     if (roleError) return reply({ error: "Could not verify Ricom account permissions." }, 503);
     if (!isAdmin) {
       const { data: plan, error: planError } = await db.from("subscriptions")
