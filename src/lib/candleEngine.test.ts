@@ -53,6 +53,24 @@ describe('candle strategy engine',()=>{
   expect('error'in result).toBe(false)
   if(!('error'in result))expect(result.trades.every(t=>t.signalEpoch<=t.entryEpoch&&t.entryEpoch<t.expiryEpoch)).toBe(true)
  })
+ it('rejects malformed OHLC data before backtesting',()=>{
+  const malformed:TimedCandle={startEpoch:0,endEpoch:60,open:10,high:9,low:8,close:10}
+  const result=backtestCandleStrategy([malformed],'candle-streak','rise',1,1,.8)
+  expect(result).toEqual({error:'Candle 1 has inconsistent OHLC values.'})
+ })
+ it('rejects non-finite candle fields and invalid time ranges',()=>{
+  const nonFinite:TimedCandle={startEpoch:0,endEpoch:60,open:10,high:Number.NaN,low:9,close:10}
+  const badTime:TimedCandle={startEpoch:60,endEpoch:60,open:10,high:11,low:9,close:10}
+  expect(backtestCandleStrategy([nonFinite],'candle-streak','rise',1,1,.8)).toEqual({error:'Candle 1 contains a non-finite field.'})
+  expect(backtestCandleStrategy([badTime],'candle-streak','rise',1,1,.8)).toEqual({error:'Candle 1 has an invalid time range.'})
+ })
+ it('rejects overlapping or out-of-order candles even across explicit gaps',()=>{
+  const first:TimedCandle={startEpoch:0,endEpoch:60,open:10,high:11,low:9,close:10}
+  const second:TimedCandle={startEpoch:50,endEpoch:110,open:10,high:11,low:9,close:10}
+  expect(backtestCandleStrategy([first,null,second],'candle-streak','rise',1,1,.8)).toEqual({
+   error:'Candle 3 overlaps or is out of chronological order.',
+  })
+ })
  it('rejects invalid payout assumptions',()=>{
   const result=backtestCandleStrategy([{startEpoch:0,endEpoch:60,open:1,high:1,low:1,close:1}],'candle-streak','rise',1,1,0)
   expect('error'in result).toBe(true)
