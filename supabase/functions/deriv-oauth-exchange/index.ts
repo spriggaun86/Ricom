@@ -23,7 +23,7 @@ const json = (body: unknown, headers: HeadersInit, status = 200) =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const decodeBase64 = (value: string) => {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const normalized = value.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 };
@@ -44,21 +44,28 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const clientId = Deno.env.get("DERIV_OAUTH_CLIENT_ID");
+    const clientId = Deno.env.get("DERIV_OAUTH_CLIENT_ID")?.trim();
     const redirectUri = Deno.env.get("DERIV_OAUTH_REDIRECT_URI");
     const encryptionKey = Deno.env.get("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey || !clientId || !redirectUri || !encryptionKey) {
       return json({ error: "Deriv connection is not configured by the administrator yet." }, headers, 503);
     }
 
+    // Deriv requires the exact redirect URI used to authorize, which deriv-oauth-config normalizes this way.
+    let callbackUri: string;
+    try { callbackUri = new URL(redirectUri).toString(); } catch {
+      return json({ error: "The DERIV_OAUTH_REDIRECT_URI secret is not a valid URL." }, headers, 503);
+    }
+
     let encryptionKeyBytes: Uint8Array;
     try {
       encryptionKeyBytes = decodeBase64(encryptionKey);
     } catch {
-      return json({ error: "Deriv connection is not configured correctly. Contact an administrator." }, headers, 503);
+      encryptionKeyBytes = new Uint8Array();
     }
     if (encryptionKeyBytes.length !== 32) {
-      return json({ error: "Deriv connection is not configured correctly. Contact an administrator." }, headers, 503);
+      console.error("Deriv token encryption key is not a Base64-encoded 32-byte key");
+      return json({ error: "Replace the RICOM_DERIV_TOKEN_ENCRYPTION_KEY secret with a Base64-encoded 32-byte key." }, headers, 503);
     }
 
     const userToken = authorization.slice(7);
@@ -108,7 +115,7 @@ Deno.serve(async (req: Request) => {
       client_id: clientId,
       code,
       code_verifier: verifier,
-      redirect_uri: redirectUri,
+      redirect_uri: callbackUri,
     });
     const tokenResponse = await fetch(TOKEN_ENDPOINT, {
       method: "POST",
