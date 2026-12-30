@@ -174,8 +174,13 @@ export default function App() {
 
   // The owner lands on the trading screen; it is left again if the account signs out.
   useEffect(() => {
-    setActiveTab(tab => isAdmin ? (tab === 'Overview' ? 'Live trading' : tab) : (tab === 'Live trading' || tab === 'Admin console' ? 'Overview' : tab))
-  }, [isAdmin])
+    setActiveTab(tab => {
+      if (isAdmin && tab === 'Overview') return 'Live trading'
+      if (!isAdmin && tab === 'Admin console') return 'Overview'
+      if (!isAdmin && tab === 'Live trading' && subscription?.status !== 'active') return 'Overview'
+      return tab
+    })
+  }, [isAdmin, subscription?.status])
 
   useEffect(() => {
     const client = supabase
@@ -279,6 +284,9 @@ export default function App() {
   const resolvedSignals = tests.reduce((sum, test) => sum + test.resolvedSignals, 0)
   const favorableSignals = tests.reduce((sum, test) => sum + test.favorableSignals, 0)
   const followThrough = resolvedSignals ? Math.round(favorableSignals / resolvedSignals * 100) : null
+  const activeSubscription = subscription?.status === 'active' &&
+    (!subscription.current_period_end || Date.parse(subscription.current_period_end) > Date.now())
+  const hasProAccess = isAdmin || activeSubscription
   const nav = [
     { label: 'Overview', icon: LayoutDashboard },
     { label: 'Strategy builder', icon: SlidersHorizontal },
@@ -288,9 +296,7 @@ export default function App() {
     { label: 'Plans & billing', icon: CreditCard },
     ...(isAdmin ? [{ label: 'Admin console', icon: ShieldCheck }] : []),
   ]
-  if (isAdmin) nav.unshift({ label: 'Live trading', icon: Zap })
-  const activeSubscription = subscription?.status === 'active'
-  const hasProAccess = isAdmin || activeSubscription
+  if (hasProAccess) nav.unshift({ label: 'Live trading', icon: Zap })
   const currentPlanLabel = subscriptionLoading ? 'Checking…' : isAdmin ? 'Admin · Full access' : activeSubscription ? 'Pro' : 'Free'
   const updateStrategy = (patch: Partial<Strategy>) => setStrategy(current => ({ ...current, ...patch }))
 
@@ -598,7 +604,7 @@ export default function App() {
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>RICOM · MARKET RESEARCH WORKSPACE</div><h1>{activeTab === 'Overview' ? 'Your strategy command centre' : activeTab}</h1><p>{activeTab === 'Live trading' ? 'Place Rise/Fall trades on your own Deriv account.' : activeTab === 'Plans & billing' ? 'Manage your Ricom plan and payment preferences.' : activeTab === 'Simulation lab' ? 'Explore price structure, candle patterns and indicator-based rules.' : activeTab === 'Paper trading' ? 'Practice orders with a persistent $10,000 virtual wallet and live Deriv prices.' : 'Build your rules. Test market behaviour. Inspect the evidence.'}</p></div>{(activeTab === 'Overview' || activeTab === 'Strategy builder') && <div className="heading-actions"><span className="demo-pill"><span/> {isAdmin ? 'RESEARCH TOOLS' : 'TEST ENVIRONMENT'}</span><button className="button button-primary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> New strategy</button></div>}</div>
           <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{activeTab === 'Live trading' ? 'The LIVE account uses real money' : activeTab === 'Plans & billing' ? 'Payments are not live yet' : activeTab === 'Paper trading' ? 'Paper trading · $10,000 virtual balance' : runMode === 'live' ? 'Live market data · rule testing' : 'Demo simulation mode'}</strong><span>{activeTab === 'Live trading' ? 'Demo is selected first. Every trade needs your confirmation.' : activeTab === 'Plans & billing' ? 'Ricom subscriptions are being prepared. Checkout stays disabled until merchant verification and payment processing are approved.' : activeTab === 'Paper trading' ? 'Orders are simulated locally using live Deriv public prices. No broker order or real funds are used.' : runMode === 'live' ? 'Ricom reads public Deriv market prices for analysis. ' + (isAdmin ? 'Place trades in the Live trading tab.' : 'Broker execution is not connected yet.') : 'Ricom tests your sample data locally. Switch to Live Market Data to analyse recent Deriv prices.'}</span></div></div>
           {activeTab === 'Overview' && <section className="home-hero"><div className="home-hero-copy"><span className="hero-overline">THE MARKET IS A DATASET. YOUR RULES ARE THE HYPOTHESIS.</span><h2>Build a thesis.<br/><em>Test the evidence.</em></h2><p>Stream live Deriv prices, test 12 technical rule sets against historical observations, and practise execution with a $10,000 paper account.</p><div className="hero-actions"><button className="button button-primary" onClick={() => setActiveTab('Simulation lab')}><FlaskConical size={16}/> Open simulation lab</button><button className="button button-secondary" onClick={() => {setStrategy({...starter,id:'draft',name:'New strategy'});setActiveTab('Strategy builder')}}><Plus size={16}/> Build a strategy</button><button className="button button-secondary" onClick={() => setActiveTab('Paper trading')}><TrendingUp size={16}/> Paper trade</button></div></div><div className="hero-orbit"><div className="hero-orbit-ring ring-one"/><div className="hero-orbit-ring ring-two"/><div className="hero-orbit-core"><Activity size={30}/><strong>RICOM</strong><small>RESEARCH ENGINE</small></div><span className="orbit-tag tag-one">EMA</span><span className="orbit-tag tag-two">RSI</span><span className="orbit-tag tag-three">OHLC</span></div><div className="hero-bottom"><span><i/> LIVE MARKET DATA + REPLAY</span><span>12 TECHNICAL RULES</span><span>$10K PAPER WALLET</span></div></section>}
-          {activeTab === 'Live trading' && isAdmin ? (
+          {activeTab === 'Live trading' && hasProAccess ? (
             <section className="billing-page"><DerivTradingDesk /></section>
           ) : activeTab === 'Admin console' ? (
             <AdminConsole
