@@ -59,7 +59,7 @@ These are dashboard settings; tick them off before public onboarding.
 - [ ] **Enable leaked-password protection** — Supabase → Authentication → Providers/Policies → Password security.
 - [ ] **Keep private schema unexposed** — Supabase → Project Settings → API → Exposed schemas: confirm private is not listed.
 - [ ] **Allow the password-reset redirect** — Supabase → Authentication → URL Configuration: set *Site URL* to the production URL and add it (and any preview URLs) to *Redirect URLs*. Without this, reset links fail or fall back to the wrong site.
-- [ ] **Production email delivery** — configure a custom SMTP provider and the confirmation/OTP and recovery templates; the default Supabase mailer is rate-limited and not for production.
+- [ ] **Production email delivery** — configure a custom SMTP provider and the confirmation/OTP and recovery templates (steps and ready-made templates: `docs/AUTH_EMAIL_SETUP.md`, `supabase/templates/`); the default Supabase mailer is rate-limited and not for production.
 - [ ] **Auth rate limits** — review sign-in, OTP and sign-up limits under Authentication → Rate Limits.
 - [ ] Set `GROQ_API_KEY` (and `ALLOWED_ORIGINS` if using a custom domain) as function secrets; deploy `spriggo-chat`.
 - [ ] Before enabling subscriptions: complete Flutterwave merchant onboarding, add and staging-test a currency-aware billing migration, implement hosted checkout + signed webhook verification, test duplicate/out-of-order webhooks and refunds, and only then add `FLW_SECRET_KEY` / `FLW_WEBHOOK_HASH` as Supabase function secrets.
