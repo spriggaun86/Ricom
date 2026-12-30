@@ -138,9 +138,9 @@ Deno.serve(async (req: Request) => {
     const encrypted = await encryptDerivToken(tokenPayload.access_token, user.id, encryptionKeyBytes);
     const expiresAt = new Date(Date.now() + tokenPayload.expires_in * 1000).toISOString();
 
-    // Initial OAuth asks for account_manage only. Deriv requires the broader
-    // trade scope to list Options accounts or issue authenticated WebSocket OTPs,
-    // so do not call those endpoints or request trade permission at this stage.
+    // OAuth consent is requested by the frontend with the trade scope. The account
+    // list is fetched separately by deriv-oauth-status using this user's encrypted
+    // token. This exchange endpoint never returns or logs the token.
     const accounts: Record<string, unknown>[] = [];
     const accountsCheckedAt: string | null = null;
     const accountsAvailable = false;
