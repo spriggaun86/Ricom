@@ -36,7 +36,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
         if(!alive)return
         try{
           const data=JSON.parse(event.data)
-          if(data.error){setError(data.error.message||'Market data unavailable');return}
+          if(data.error){setError('Market data is temporarily unavailable. Reconnecting…');return}
           if(data.msg_type==='active_symbols'){
             const list=normalizeSymbols(data.active_symbols)
             setSymbols(list)
