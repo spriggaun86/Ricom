@@ -124,6 +124,7 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
           <button className="button button-secondary" disabled={busy || !connected} onClick={() => run(refresh)}> <span>↻</span> Sync balances now</button>
         </div>
       </section>
+      <MarketTimeline onMarketChange={pickMarket} />
       <section className="panel payment-panel">
         <div className="panel-heading">
           <div><div className="panel-kicker">YOUR DERIV ACCOUNT</div><h2>Trade Rise / Fall</h2></div>
@@ -136,27 +137,38 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
             {status?.accounts.map((a) => <option key={a.id} value={a.id}>{a.mode === 'real' ? 'LIVE' : 'Demo'} · {a.balance} {a.currency} · {a.id}</option>)}
           </select>
         </div>
-        <div className="two-fields">
-          <div className="field-group"><label>STAKE{account ? ` (${account.currency})` : ''}</label>
-            <div className="number-field"><input inputMode="decimal" value={stake} disabled={busy} onChange={(e) => { setStake(e.target.value); changed() }} /></div>
+        <div className="broker-order-fields">
+          <div className="field-group"><label>TRADE AMOUNT{account ? ` · ${account.currency}` : ''}</label>
+            <div className="number-field"><input aria-label="Trade amount" type="number" inputMode="decimal" min="0.35" max={status?.maxStake} step="0.01" value={stake} disabled={busy} onChange={(e) => { setStake(e.target.value); changed() }} /></div>
+            <div className="broker-quick-values">{['1','2','5','10'].map(value=><button type="button" key={value} className={stake===value?'active':''} disabled={busy} onClick={()=>{setStake(value);changed()}}>{value} {account?.currency||''}</button>)}</div>
           </div>
-          <div className="field-group"><label>DURATION</label>
-            <div className="number-field"><input inputMode="numeric" value={duration} disabled={busy} onChange={(e) => { setDuration(e.target.value); changed() }} /></div>
+          <div className="field-group"><label>CONTRACT DURATION</label>
+            <div className="number-field"><input aria-label="Contract duration" inputMode="numeric" type="number" min="1" max="1000" value={duration} disabled={busy} onChange={(e) => { setDuration(e.target.value); changed() }} /></div>
+            <div className="broker-quick-values">{(unit==='t'?['1','5','10','20']:['1','5','15','30']).map(value=><button type="button" key={value} className={duration===value?'active':''} disabled={busy} onClick={()=>{setDuration(value);changed()}}>{value} {unit==='t'?'ticks':'min'}</button>)}</div>
           </div>
         </div>
-        <div className="mode-switch">
-          <button type="button" className={unit === 't' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('t'); changed() }}>Ticks</button>
-          <button type="button" className={unit === 'm' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('m'); changed() }}>Minutes</button>
+        <div className="mode-switch broker-duration-units">
+          <button type="button" className={unit === 't' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('t'); setDuration('5'); changed() }}>Ticks</button>
+          <button type="button" className={unit === 'm' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('m'); setDuration('1'); changed() }}>Minutes</button>
         </div>
-        <small className="field-hint">Market: {market.name}. Change it in the chart below.</small>
+        <small className="field-hint">Market: {market.name}. Select instruments in Market Watch above.</small>
         {blocked && <p className="market-error">{blocked}</p>}
-        <div className="builder-actions">
-          <button className="button button-primary" disabled={!ready} onClick={() => getQuote('CALL')}>Rise ↑</button>
-          <button className="button button-secondary" disabled={!ready} onClick={() => getQuote('PUT')}>Fall ↓</button>
+        <div className="broker-direction-actions">
+          <button type="button" className="broker-direction-buy" disabled={!ready || !Number.isFinite(Number(stake)) || Number(stake)<=0 || Number(stake)>(status?.maxStake ?? Infinity) || !Number.isInteger(Number(duration)) || Number(duration)<1 || Number(duration)>1000} onClick={() => getQuote('CALL')}>
+            <strong>BUY · RISE <span>↑</span></strong><small>Profit if the market finishes higher</small>
+          </button>
+          <button type="button" className="broker-direction-sell" disabled={!ready || !(Number(stake)>0) || !(Number(duration)>0)} onClick={() => getQuote('PUT')}>
+            <strong>BUY · FALL <span>↓</span></strong><small>Profit if the market finishes lower</small>
+          </button>
         </div>
+        <p className="broker-order-note">Deriv Rise/Fall contracts are purchased in either direction. The red button buys a Fall contract; it does not open a CFD short position.</p>
         {quote && <>
-          <p><strong>{quote.live ? 'LIVE' : 'Demo'} · {quote.marketName} · {quote.contractType === 'CALL' ? 'Rise' : 'Fall'} · {quote.order.duration} {quote.order.durationUnit === 't' ? 'ticks' : 'min'}</strong></p>
-          <p className="billing-footnote">Pay {quote.price}, receive {quote.payout} {quote.currency} if you win. You can lose the whole stake.</p>
+          <div className="broker-quote-ticket">
+            <div className="broker-quote-ticket-head"><span>DERIV QUOTE · {quote.live ? 'LIVE ACCOUNT' : 'DEMO ACCOUNT'}</span><strong>{quote.contractType === 'CALL' ? 'RISE ↑' : 'FALL ↓'}</strong></div>
+            <div className="broker-quote-market">{quote.marketName}<small>{quote.order.symbol} · {quote.order.duration} {quote.order.durationUnit === 't' ? 'ticks' : 'minutes'}</small></div>
+            <div className="broker-quote-values"><div><small>STAKE / PURCHASE PRICE</small><strong>{quote.price.toFixed(2)} {quote.currency}</strong></div><div><small>POTENTIAL PAYOUT</small><strong>{quote.payout.toFixed(2)} {quote.currency}</strong></div></div>
+            <p>Potential net return: {(quote.payout-quote.price).toFixed(2)} {quote.currency}. The full purchase price may be lost.</p>
+          </div>
           {quote.live && <div className="field-group"><label>TYPE LIVE TO CONFIRM</label><div className="number-field"><input value={confirm} autoCapitalize="characters" onChange={(e) => setConfirm(e.target.value.toUpperCase())} /></div></div>}
           <div className="builder-actions">
             <button className="button button-primary" disabled={busy || (quote.live && confirm !== 'LIVE')} onClick={buy}>{quote.live ? 'Buy with real money' : 'Buy on demo'}</button>
@@ -183,7 +195,6 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
           <strong>{t.status === 'settled' ? `${(t.profit ?? 0) >= 0 ? '+' : ''}${t.profit}` : t.note || t.status}</strong>
         </div>) : <p className="billing-footnote">No trades yet.</p>}
       </section>
-      <MarketTimeline onMarketChange={pickMarket} />
     </>
   )
 }

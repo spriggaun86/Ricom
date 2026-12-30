@@ -756,3 +756,68 @@ button,input,select,textarea{font-family:inherit}
 @media(max-height:560px) and (max-width:900px){
   .spriggo-panel{height:calc(100dvh - 88px);max-height:calc(100dvh - 88px)}
 }
+
+
+/* Broker-style market watch and order ticket */
+.broker-market-browser{margin:14px 0 16px;padding:13px;border:1px solid #e5e8eb;border-radius:8px;background:#fbfcfd}
+.broker-market-browser-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px}
+.broker-market-browser-head>div{display:grid;gap:3px}
+.broker-market-browser-head strong{font-size:10px;letter-spacing:.7px;color:#303741}
+.broker-market-browser-head small{font-size:9px;color:#818894}
+.broker-market-browser-head input{width:min(240px,48%);height:34px;padding:0 10px;border:1px solid #dfe3e7;border-radius:5px;background:#fff;color:#252930;font-size:10px;outline:none}
+.broker-market-browser-head input:focus{border-color:#ff444f;box-shadow:0 0 0 2px rgba(255,68,79,.1)}
+.broker-market-filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:9px;scrollbar-width:thin}
+.broker-market-filters button,.broker-quick-values button{flex:0 0 auto;border:1px solid #e1e5e9;border-radius:5px;background:#fff;color:#626b76;padding:6px 9px;font-size:9px;text-transform:capitalize;cursor:pointer}
+.broker-market-filters button.active,.broker-quick-values button.active{background:#fff0f1;border-color:#ffcbd0;color:#d93846;font-weight:750}
+.broker-market-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:310px;overflow-y:auto;padding:1px 2px 2px 1px}
+.broker-market-card{min-width:0;min-height:83px;padding:9px;text-align:left;border:1px solid #e3e7eb;border-radius:6px;background:#fff;color:#303741;display:flex;flex-direction:column;gap:5px;cursor:pointer;transition:border-color .15s,background .15s}
+.broker-market-card:hover{border-color:#ffb9bf;background:#fffafa}
+.broker-market-card.selected{border-color:#ff727b;background:#fff4f5;box-shadow:inset 0 0 0 1px rgba(255,68,79,.12)}
+.broker-market-card-top{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.broker-market-card-top strong{font-size:10px;font-weight:800;letter-spacing:.1px}
+.broker-market-card-top i{font-size:7px;font-style:normal;color:#9299a2}
+.broker-market-card.selected .broker-market-card-top i{color:#d93846}
+.broker-market-card-name{font-size:9px;color:#555e69;line-height:1.3;overflow-wrap:anywhere}
+.broker-market-card-type{font-size:7px;color:#9299a2;text-transform:uppercase;letter-spacing:.45px}
+.broker-market-card-price{font-size:11px;font-weight:800;color:#008f83}
+.broker-market-empty{grid-column:1/-1;padding:18px;text-align:center;color:#858b94;font-size:10px}
+.broker-market-selected{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid #e7eaed;margin-top:10px;padding-top:10px}
+.broker-market-selected span{font-size:8px;letter-spacing:.6px;color:#858b94}
+.broker-market-selected strong{font-size:10px;color:#303741}
+.broker-market-selected small{font-size:9px;color:#818894}
+.broker-order-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.broker-quick-values{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.broker-quick-values button{padding:5px 7px;font-size:8px;text-transform:none}
+.broker-duration-units{margin-top:10px}
+.broker-direction-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0 8px}
+.broker-direction-actions button{min-height:62px;padding:10px 12px;border-radius:6px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;text-align:left;cursor:pointer;transition:filter .15s,transform .15s}
+.broker-direction-actions button:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
+.broker-direction-actions button:disabled{opacity:.45;cursor:not-allowed}
+.broker-direction-actions strong{font-size:13px;letter-spacing:.2px}
+.broker-direction-actions strong span{font-size:17px;margin-left:3px}
+.broker-direction-actions small{font-size:8px;opacity:.82}
+.broker-direction-buy{background:#e8f8f4;border:1px solid #b8e6db;color:#087f70}
+.broker-direction-sell{background:#fff0f1;border:1px solid #ffcbd0;color:#d93846}
+.broker-order-note{margin:6px 0 12px;color:#858b94;font-size:8px;line-height:1.5}
+.broker-quote-ticket{margin:13px 0;padding:12px;border:1px solid #dfe5ea;border-radius:7px;background:#f8fafb}
+.broker-quote-ticket-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;border-bottom:1px solid #e6eaee}
+.broker-quote-ticket-head span{font-size:8px;letter-spacing:.6px;color:#858b94}
+.broker-quote-ticket-head strong{font-size:10px;color:#087f70}
+.broker-quote-market{padding:9px 0 7px;font-size:11px;font-weight:750;color:#303741}
+.broker-quote-market small{display:block;margin-top:3px;font-size:8px;font-weight:450;color:#858b94}
+.broker-quote-values{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.broker-quote-values>div{padding:9px;background:#fff;border:1px solid #e8ecef;border-radius:5px}
+.broker-quote-values small{display:block;font-size:7px;color:#858b94;letter-spacing:.45px}
+.broker-quote-values strong{display:block;margin-top:5px;font-size:14px;color:#303741}
+.broker-quote-ticket>p{margin:9px 0 0;color:#737c86;font-size:9px;line-height:1.45}
+@media(max-width:620px){
+ .broker-market-browser{padding:10px;margin:11px 0}
+ .broker-market-browser-head{align-items:flex-start;flex-direction:column}
+ .broker-market-browser-head input{width:100%}
+ .broker-market-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:270px}
+ .broker-order-fields{grid-template-columns:1fr;gap:2px}
+ .broker-direction-actions{gap:7px}
+ .broker-direction-actions button{min-height:65px;padding:9px}
+ .broker-direction-actions strong{font-size:11px}
+ .broker-quote-values strong{font-size:12px}
+}
