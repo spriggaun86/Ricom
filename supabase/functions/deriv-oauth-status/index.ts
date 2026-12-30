@@ -37,7 +37,16 @@ Deno.serve(async (req: Request) => {
     const anon = Deno.env.get("SUPABASE_ANON_KEY");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const keyText = Deno.env.get("RICOM_DERIV_TOKEN_ENCRYPTION_KEY");
-    if (!url || !anon || !service || !keyText) return json({ error: "Deriv connection is not configured." }, headers, 503);
+    const missing = [
+      !url && "SUPABASE_URL",
+      !anon && "SUPABASE_ANON_KEY",
+      !service && "SUPABASE_SERVICE_ROLE_KEY",
+      !keyText && "RICOM_DERIV_TOKEN_ENCRYPTION_KEY",
+    ].filter(Boolean);
+    if (missing.length) {
+      console.error("Deriv connection configuration missing environment variables", missing);
+      return json({ error: "Deriv connection server configuration is incomplete. Missing: " + missing.join(", ") }, headers, 503);
+    }
     const key = decodeKey(keyText);
     if (key.length !== 32) return json({ error: "Deriv connection is not configured correctly." }, headers, 503);
 
