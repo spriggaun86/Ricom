@@ -86,15 +86,9 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: permitted, error: limitError } = await admin.rpc("consume_deriv_oauth_exchange_limit", {
-      p_user_id: user.id,
-    });
-    if (limitError || typeof permitted !== "boolean") {
-      console.error("Deriv OAuth rate limiter unavailable");
-      return json({ error: "Deriv connection is temporarily unavailable. Try again shortly." }, headers, 503);
-    }
-    if (!permitted) return json({ error: "Too many Deriv connection attempts. Wait one minute and retry." }, headers, 429);
-
+    // Rate limiting is applied once at OAuth start. The one-time, expiring state
+    // below prevents callback replay, so counting the exchange again would halve
+    // the number of complete connection attempts allowed per minute.
     // Consume a state hash registered before redirect. This binds the OAuth callback to
     // this authenticated Ricom user and prevents callback replay or account-substitution CSRF.
     const { data: consumedState, error: stateError } = await admin
