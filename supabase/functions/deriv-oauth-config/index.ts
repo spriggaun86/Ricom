@@ -39,8 +39,8 @@ Deno.serve(async (req: Request) => {
     const { data: { user }, error } = await auth.auth.getUser(authorization.slice(7));
     if (error || !user) return new Response(JSON.stringify({ error: "Your Ricom session is invalid or expired." }), { status: 401, headers });
     let callback: URL;
-    try { callback = new URL(redirectUri!); } catch { return new Response(JSON.stringify({ error: "The Deriv callback URL is invalid." }), { status: 503, headers }); }
-    if (callback.protocol !== "https:" || !clientId!.trim()) return new Response(JSON.stringify({ error: "Deriv OAuth configuration is invalid." }), { status: 503, headers });
+    try { callback = new URL(redirectUri!); } catch { return new Response(JSON.stringify({ error: "Deriv authorization is temporarily unavailable. Please contact support." }), { status: 503, headers }); }
+    if (callback.protocol !== "https:" || !clientId!.trim()) return new Response(JSON.stringify({ error: "Deriv authorization is temporarily unavailable. Please contact support." }), { status: 503, headers });
     return new Response(JSON.stringify({ clientId: clientId!.trim(), redirectUri: callback.toString() }), { status: 200, headers });
   } catch (error) {
     console.error("deriv-oauth-config failed", error instanceof Error ? error.name : "unknown");
