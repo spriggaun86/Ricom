@@ -18,6 +18,7 @@ import SafeDisconnectPanel from './components/SafeDisconnectPanel'
 import DerivAccountConnection from './components/DerivAccountConnection'
 import DerivTradingDesk from './components/DerivTradingDesk'
 import LastDigitAnalyzer from './components/LastDigitAnalyzer'
+import BotBuilder from './components/BotBuilder'
 import HLProBotDesk from './components/HLProBotDesk'
 import AssistantMarkdown from './components/AssistantMarkdown'
 
