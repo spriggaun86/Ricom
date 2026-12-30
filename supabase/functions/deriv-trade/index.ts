@@ -30,7 +30,7 @@ async function rest(token: string, url: string, method = "GET"): Promise<Json> {
   if (!res.ok) {
     const detail = (await res.json().catch(() => null))?.errors?.[0]?.message;
     if (res.status === 401 || res.status === 403) throw new Refused("Your Deriv authorization is expired or missing trade permission. Reconnect your Deriv account and approve trading access.");
-    throw new Refused("Deriv refused the request (" + res.status + (detail ? ": " + String(detail).slice(0, 160) : "") + ").");
+    throw new Refused("Deriv could not complete the request. Check your account and try again.");
   }
   return await res.json();
 }
