@@ -4,7 +4,7 @@ import { STALE_AFTER_MS, isQuoteFresh, normalizeSymbols, parseTick, type MarketS
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
 
-export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
+export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string; decimals:number }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
   const [symbols,setSymbols]=useState<MarketSymbol[]>([])
   const [symbol,setSymbol]=useState('1HZ100V')
   const [ticks,setTicks]=useState<Tick[]>([])
@@ -57,7 +57,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
           if(data.msg_type==='tick'&&data.tick){
             const tick=parseTick(data.tick.quote,data.tick.epoch)
             if(tick){
-              setTicks(current=>[...current,tick].slice(-180))
+              setTicks(current=>[...current,tick].slice(-500))
               lastLiveAt.current=Date.now()
               setFresh(true)
               setStatus('live')
