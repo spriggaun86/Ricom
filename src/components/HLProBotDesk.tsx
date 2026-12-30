@@ -39,6 +39,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
   const lastObservedDirection = useRef<'up' | 'down' | 'flat'>('flat')
   const baselinePnl = useRef(0)
   const inFlight = useRef(false)
+  const runActive = useRef(false)
   const tradedThisStreak = useRef(false)
   const mounted = useRef(true)
 
@@ -98,6 +99,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
   }, [marketStats.direction, marketStats.count])
 
   const stop = useCallback((reason: string) => {
+    runActive.current = false
     setRunning(false)
     setMessage(reason)
     addLog('info', reason)
@@ -112,6 +114,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
       const order = { accountId: demoAccount.id, symbol: marketSymbol, stake: Number(stake), duration: Number(duration), durationUnit: 't' as const }
       const quote = await derivCall<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType: direction })
       if (!(quote.price > 0) || !(quote.payout > quote.price)) throw new Error('Deriv returned an invalid contract quote.')
+      if (!runActive.current) { addLog('info', 'Stop requested before purchase; the quote was discarded and no order was sent.'); return }
       const requestId = crypto.randomUUID()
       await derivCall({ action: 'buy', ...order, contractType: direction, requestId, minPayout: quote.payout * 0.98 })
       setSessionTrades(value => value + 1)
@@ -123,7 +126,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
       const reason = error instanceof Error ? error.message : 'Demo order failed.'
       setMessage(reason)
       addLog('error', reason)
-      if (/daily loss|previous order|awaiting confirmation|trading is switched off/i.test(reason)) stop('Automation paused by a broker or risk-control response: ' + reason)
+      stop('Automation paused after a Deriv response error. Review the account and order history before restarting: ' + reason)
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -168,6 +171,7 @@ export default function HLProBotDesk({ ticks, marketName, marketSymbol, feedFres
       setMessage(!hasProAccess ? 'An active Pro plan or administrator access is required.' : !demoAccount ? 'No Deriv demo account found. Connect a demo account in Settings.' : !feedFresh ? 'Waiting for a fresh Deriv tick feed.' : !stakeAllowed ? 'Stake is above Ricom’s server-enforced maximum of ' + maxStake + '.' : 'Check the bot settings and Deriv trading availability.')
       return
     }
+    runActive.current = true
     processedTick.current = ticks.length
     lastObservedDirection.current = 'flat'
     tradedThisStreak.current = false
