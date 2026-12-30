@@ -106,10 +106,16 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return reply({ error: "Your Ricom session is invalid or expired." }, 401);
 
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const input: Json = await req.json();
     const { data: vault, error: vaultError } = await db.from("deriv_oauth_vault")
       .select("encrypted_access_token,encryption_iv,token_expires_at")
       .eq("user_id", user.id).maybeSingle();
     if (vaultError) return reply({ error: "Could not load your secure Deriv authorization." }, 503);
+    if (!vault && input.action === "status") {
+      return reply({ connected: false, accounts: [], trades: [], tradingOn: env("DERIV_TRADING_ENABLED").toLowerCase() === "true",
+        liveOn: env("DERIV_LIVE_ENABLED").toLowerCase() === "true", maxStake: limit("DERIV_MAX_STAKE", 1),
+        maxDailyLoss: limit("DERIV_MAX_DAILY_LOSS", 5), tradingEnabled: false });
+    }
     if (!vault) return reply({ error: "Connect your own Deriv account before using the trading desk." }, 409);
     const expires = Date.parse(String(vault.token_expires_at ?? ""));
     if (!Number.isFinite(expires) || expires <= Date.now() + 60000) return reply({ error: "Your Deriv authorization has expired. Reconnect your account." }, 401);
@@ -122,7 +128,6 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Could not securely read your Deriv authorization. Reconnect your account." }, 503);
     }
 
-    const input: Json = await req.json();
     const tradingOn = env("DERIV_TRADING_ENABLED").toLowerCase() === "true";
     const liveOn = env("DERIV_LIVE_ENABLED").toLowerCase() === "true";
     const maxStake = limit("DERIV_MAX_STAKE", 1);
