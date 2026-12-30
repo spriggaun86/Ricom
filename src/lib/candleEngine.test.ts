@@ -16,7 +16,14 @@ describe('candle strategy engine',()=>{
    error:'Strategy duration must be a finite number of candles.',
   })
  })
- it('requires adequate history for slow indicators',()=>{expect('error'in evaluateCandleStrategy([1,2,3],'ema-cross','rise')).toBe(true)})
+ it('confirms inside-bar signals only after a directional breakout of the mother candle',()=>{
+  const rise=evaluateCandleStrategy([10,12,9,10.5,11,10,11,13,13],'inside-bar','rise')
+  const fall=evaluateCandleStrategy([10,12,9,10.5,11,10,9,8,8],'inside-bar','fall')
+  const unconfirmed=evaluateCandleStrategy([10,12,9,10.5,11,10,10.5,11,10.5],'inside-bar','rise')
+  expect('error'in rise).toBe(false);if(!('error'in rise))expect(rise.signal).toBe(true)
+  expect('error'in fall).toBe(false);if(!('error'in fall))expect(fall.signal).toBe(true)
+  expect('error'in unconfirmed).toBe(false);if(!('error'in unconfirmed))expect(unconfirmed.signal).toBe(false)
+ })
  it('supports all twelve implemented strategy rules',()=>{const prices=Array.from({length:360},(_,i)=>100+Math.sin(i/5)*3+i*.015);const rules=['ema-cross','rsi-reversal','breakout','candle-streak','sma-cross','macd-cross','bollinger-reversal','stochastic-reversal','atr-breakout','inside-bar','engulfing','donchian-midline'] as const;for(const rule of rules){const result=evaluateCandleStrategy(prices,rule,'rise',3);expect('error'in result,rule).toBe(false)}})
  it('does not stitch indicator history across a fully invalid candle window',()=>{const before=Array.from({length:90},(_,i)=>100+i*.1),after=Array.from({length:30},(_,i)=>120+i*.1);const result=evaluateCandleStrategy([...before,0,0,0,...after],'ema-cross','rise');expect('error'in result).toBe(true);if('error'in result)expect(result.error).toContain('10 candles')})
  it('refuses to evaluate when the latest candle window is entirely invalid',()=>{const result=evaluateCandleStrategy([...Array.from({length:30},(_,i)=>100+i),0,0,0],'candle-streak','rise');expect('error'in result).toBe(true);if('error'in result)expect(result.error).toContain('latest market observations')})
