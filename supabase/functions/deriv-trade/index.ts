@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
     if (!vault && input.action === "status") {
       return reply({ connected: false, accounts: [], trades: [], tradingOn: env("DERIV_TRADING_ENABLED").toLowerCase() === "true",
         liveOn: env("DERIV_LIVE_ENABLED").toLowerCase() === "true", maxStake: limit("DERIV_MAX_STAKE", 1),
-        maxDailyLoss: limit("DERIV_MAX_DAILY_LOSS", 5), tradingEnabled: false });
+        maxDailyLoss: limit("DERIV_MAX_DAILY_LOSS", 5), maxDailyTrades: Math.min(100, Math.floor(limit("DERIV_MAX_DAILY_TRADES", 20))), tradingEnabled: false });
     }
     if (!vault) return reply({ error: "Connect your own Deriv account before using the trading desk." }, 409);
     const expires = Date.parse(String(vault.token_expires_at ?? ""));
@@ -136,6 +136,7 @@ Deno.serve(async (req: Request) => {
     const liveOn = env("DERIV_LIVE_ENABLED").toLowerCase() === "true";
     const maxStake = limit("DERIV_MAX_STAKE", 1);
     const maxDailyLoss = limit("DERIV_MAX_DAILY_LOSS", 5);
+    const maxDailyTrades = Math.min(100, Math.floor(limit("DERIV_MAX_DAILY_TRADES", 20)));
     let list: Awaited<ReturnType<typeof accounts>>;
     try {
       list = await accounts(token);
@@ -160,7 +161,7 @@ Deno.serve(async (req: Request) => {
       const { data: trades } = await db.from("deriv_trades")
         .select("id,mode,symbol,contract_type,stake,status,profit,note,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
-      return reply({ accounts: list, trades: trades ?? [], tradingOn, liveOn, maxStake, maxDailyLoss, tradingEnabled: false });
+      return reply({ accounts: list, trades: trades ?? [], tradingOn, liveOn, maxStake, maxDailyLoss, maxDailyTrades, tradingEnabled: false });
     }
 
     if (input.action !== "quote" && input.action !== "buy") return reply({ error: "Unknown action." }, 400);
@@ -182,13 +183,11 @@ Deno.serve(async (req: Request) => {
     const account = list.find((a) => a.id === input.accountId);
     if (!account) return reply({ error: "That Deriv account is not connected to your Ricom profile." }, 403);
     if (account.mode === "real" && !liveOn) return reply({ error: "Live trading is switched off. Use a demo account." }, 403);
-    const { symbol, contractType, stake, duration, durationUnit } = input;
-    const barrierOffset = input.barrierOffset === undefined ? 0 : input.barrierOffset;
+    const { symbol, contractType, stake, duration, durationUnit, barrier } = input;
     if (!/^[A-Za-z0-9_]{2,30}$/.test(symbol) || !["CALL", "PUT"].includes(contractType) ||
         typeof stake !== "number" || !(stake > 0) || stake > maxStake || Math.round(stake * 100) / 100 !== stake ||
         !Number.isInteger(duration) || duration < 1 || duration > 60 || !["t", "m"].includes(durationUnit) ||
-        typeof barrierOffset !== "number" || !Number.isFinite(barrierOffset) || barrierOffset < 0 || barrierOffset > 100 ||
-        (barrierOffset > 0 && durationUnit !== "t")) {
+        (barrier !== undefined && (typeof barrier !== "string" || !/^[+-](?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)$/.test(barrier)))) {
       return reply({ error: "Check the trade details. Maximum stake is " + maxStake + "." }, 400);
     }
 
@@ -197,7 +196,7 @@ Deno.serve(async (req: Request) => {
       const quote = (await socket.call({
         proposal: 1, amount: stake, basis: "stake", contract_type: contractType, currency: account.currency,
         duration, duration_unit: durationUnit, underlying_symbol: symbol,
-        ...(barrierOffset > 0 ? { barrier: "+" + String(barrierOffset) } : {}),
+        ...(typeof barrier === "string" ? { barrier } : {}),
       })).proposal;
       const payout = Number(quote?.payout), price = Number(quote?.ask_price);
       if (!quote?.id || !(price > 0) || price > stake || !(payout > price)) throw new Refused("Deriv returned an unusable quote.");
@@ -206,6 +205,41 @@ Deno.serve(async (req: Request) => {
       if (typeof input.minPayout !== "number" || payout < input.minPayout) return reply({ error: "The price changed. Get a new quote." }, 409);
       if (typeof input.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId)) {
         return reply({ error: "A valid one-time trade request ID is required." }, 400);
+      }
+
+      // Automated bots get server-enforced daily limits; browser values can only tighten
+      // the platform caps and cannot raise them.
+      const requestedTrades = Number(input.maxTrades);
+      const effectiveMaxTrades = Number.isInteger(requestedTrades) && requestedTrades >= 1
+        ? Math.min(maxDailyTrades, requestedTrades) : maxDailyTrades;
+      const requestedLoss = Number(input.dailyLoss);
+      const effectiveDailyLoss = Number.isFinite(requestedLoss) && requestedLoss > 0
+        ? Math.min(maxDailyLoss, requestedLoss) : maxDailyLoss;
+      const requestedLossStreak = Number(input.maxLossStreak);
+      const lossStreakLimit = input.automated === true && Number.isInteger(requestedLossStreak) && requestedLossStreak >= 1 && requestedLossStreak <= 10
+        ? requestedLossStreak : 0;
+      if (input.automated === true) {
+        const dayStart = new Date();
+        dayStart.setUTCHours(0, 0, 0, 0);
+        const { count: dailyCount, error: countError } = await db.from("deriv_trades")
+          .select("id", { count: "exact", head: true }).eq("user_id", user.id)
+          .eq("account_id", account.id).gte("created_at", dayStart.toISOString());
+        if (countError) return reply({ error: "Could not verify the bot's daily trade limit. No order was sent." }, 503);
+        if ((dailyCount ?? 0) >= effectiveMaxTrades) return reply({ error: "The bot's daily contract limit has been reached." }, 429);
+        const { count: openCount, error: openCountError } = await db.from("deriv_trades")
+          .select("id", { count: "exact", head: true }).eq("user_id", user.id)
+          .eq("account_id", account.id).in("status", ["open", "pending", "unknown"]);
+        if (openCountError) return reply({ error: "Could not verify open bot contracts. No order was sent." }, 503);
+        if ((openCount ?? 0) > 0) return reply({ error: "The bot is waiting for its previous contract to settle." }, 409);
+        if (lossStreakLimit > 0) {
+          const { data: recentLosses, error: lossError } = await db.from("deriv_trades")
+            .select("profit").eq("user_id", user.id).eq("account_id", account.id)
+            .eq("status", "settled").order("created_at", { ascending: false }).limit(lossStreakLimit);
+          if (lossError) return reply({ error: "Could not verify the bot's loss-streak guard. No order was sent." }, 503);
+          if ((recentLosses ?? []).length >= lossStreakLimit && (recentLosses ?? []).every((trade: Json) => Number(trade.profit ?? 0) <= 0)) {
+            return reply({ error: "The bot stopped after reaching its consecutive-loss limit." }, 429);
+          }
+        }
       }
 
       // A timed-out or incompletely persisted order is ambiguous. Never place another
@@ -221,7 +255,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: tradeId, error } = await db.rpc("reserve_deriv_trade", {
         p_user: user.id, p_request: input.requestId, p_mode: account.mode, p_account: account.id,
-        p_symbol: symbol, p_type: contractType, p_stake: stake, p_max_daily_loss: maxDailyLoss,
+        p_symbol: symbol, p_type: contractType, p_stake: stake, p_max_daily_loss: effectiveDailyLoss,
       });
       if (error) return reply({ error: error.message.includes("daily_loss_limit")
         ? "Daily loss limit reached."
