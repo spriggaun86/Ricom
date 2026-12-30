@@ -139,7 +139,7 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
         </div>
         <div className="broker-order-fields">
           <div className="field-group"><label>TRADE AMOUNT{account ? ` · ${account.currency}` : ''}</label>
-            <div className="number-field"><input aria-label="Trade amount" inputMode="decimal" min="0.35" step="0.01" value={stake} disabled={busy} onChange={(e) => { setStake(e.target.value); changed() }} /></div>
+            <div className="number-field"><input aria-label="Trade amount" type="number" inputMode="decimal" min="0.35" max={status?.maxStake} step="0.01" value={stake} disabled={busy} onChange={(e) => { setStake(e.target.value); changed() }} /></div>
             <div className="broker-quick-values">{['1','2','5','10'].map(value=><button type="button" key={value} className={stake===value?'active':''} disabled={busy} onClick={()=>{setStake(value);changed()}}>{value} {account?.currency||''}</button>)}</div>
           </div>
           <div className="field-group"><label>CONTRACT DURATION</label>
@@ -151,10 +151,10 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
           <button type="button" className={unit === 't' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('t'); setDuration('5'); changed() }}>Ticks</button>
           <button type="button" className={unit === 'm' ? 'active' : ''} disabled={busy} onClick={() => { setUnit('m'); setDuration('1'); changed() }}>Minutes</button>
         </div>
-        <small className="field-hint">Market: {market.name}. Change it in the chart below.</small>
+        <small className="field-hint">Market: {market.name}. Select instruments in Market Watch above.</small>
         {blocked && <p className="market-error">{blocked}</p>}
         <div className="broker-direction-actions">
-          <button type="button" className="broker-direction-buy" disabled={!ready || !(Number(stake)>0) || !(Number(duration)>0)} onClick={() => getQuote('CALL')}>
+          <button type="button" className="broker-direction-buy" disabled={!ready || !Number.isFinite(Number(stake)) || Number(stake)<=0 || Number(stake)>(status?.maxStake ?? Infinity) || !Number.isInteger(Number(duration)) || Number(duration)<1 || Number(duration)>1000} onClick={() => getQuote('CALL')}>
             <strong>BUY · RISE <span>↑</span></strong><small>Profit if the market finishes higher</small>
           </button>
           <button type="button" className="broker-direction-sell" disabled={!ready || !(Number(stake)>0) || !(Number(duration)>0)} onClick={() => getQuote('PUT')}>
