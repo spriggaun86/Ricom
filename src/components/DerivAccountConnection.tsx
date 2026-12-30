@@ -10,6 +10,20 @@ type DerivAccount = {
   account_type: string | null
   balance: number | null
 }
+async function readableFunctionError(error: unknown, fallback: string): Promise<string> {
+  if (!error || typeof error !== 'object') return fallback
+  const value = error as { message?: string; context?: unknown }
+  const context = value.context
+  if (context && typeof context === 'object' && 'clone' in context && typeof (context as Response).clone === 'function') {
+    try {
+      const payload = await (context as Response).clone().json() as { error?: unknown; message?: unknown }
+      if (typeof payload?.error === 'string' && payload.error.trim()) return payload.error
+      if (typeof payload?.message === 'string' && payload.message.trim()) return payload.message
+    } catch { /* use the transport message below */ }
+  }
+  return typeof value.message === 'string' && value.message.trim() ? value.message : fallback
+}
+
 type ConnectionStatus = {
   connected: boolean
   expired?: boolean
@@ -38,7 +52,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     setLoading(true)
     try {
       const { data, error } = await supabase.functions.invoke('deriv-oauth-status', { body: {} })
-      if (error || data?.error) throw new Error(data?.error || error?.message || 'Could not load Deriv connection.')
+      if (error) throw new Error(await readableFunctionError(error, 'Could not load Deriv connection.'))
+      if (data?.error) throw new Error(data.error)
       setStatus({
         connected: data?.connected === true,
         expired: data?.expired === true,
@@ -108,7 +123,8 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       body: { code: callback.code, codeVerifier: callback.verifier, state: callback.state },
     }).then(({ data, error }) => {
       if (!active) return
-      if (error || data?.error) throw new Error(data?.error || error?.message || 'Deriv connection failed.')
+      if (error) throw new Error(await readableFunctionError(error, 'Deriv connection failed.'))
+      if (data?.error) throw new Error(data.error)
       setStatus({
         connected: data?.connected === true,
         accounts: Array.isArray(data?.accounts) ? data.accounts : [],
@@ -137,7 +153,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     try {
       const { data: config, error: configFetchError } = await supabase.functions.invoke('deriv-oauth-config', { body: {} })
       if (configFetchError || config?.error || typeof config?.clientId !== 'string' || typeof config?.redirectUri !== 'string') {
-        throw new Error(config?.error || configFetchError?.message || configError || 'Deriv authorization settings could not be loaded.')
+        throw new Error(config?.error || (configFetchError ? await readableFunctionError(configFetchError, configError || 'Deriv authorization settings could not be loaded.') : configError) || 'Deriv authorization settings could not be loaded.')
       }
       const authorizationUrl = await beginDerivOAuth({
         clientId: config.clientId,
@@ -147,8 +163,9 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
       const state = new URL(authorizationUrl).searchParams.get('state')
       if (!state) throw new Error('Ricom could not create a secure Deriv authorization state.')
       const { data, error } = await supabase.functions.invoke('deriv-oauth-start', { body: { state } })
-      if (error || data?.error || data?.registered !== true) {
-        throw new Error(data?.error || error?.message || 'Ricom could not register the secure connection attempt.')
+      if (error) throw new Error(await readableFunctionError(error, 'Ricom could not register the secure connection attempt.'))
+      if (data?.error || data?.registered !== true) {
+        throw new Error(data?.error || 'Ricom could not register the secure connection attempt.')
       }
       window.location.assign(authorizationUrl)
     } catch (error) {
