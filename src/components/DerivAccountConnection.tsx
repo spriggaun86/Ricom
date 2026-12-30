@@ -121,7 +121,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     setMessage('Finishing secure Deriv account connection…')
     void supabase.functions.invoke('deriv-oauth-exchange', {
       body: { code: callback.code, codeVerifier: callback.verifier, state: callback.state },
-    }).then(({ data, error }) => {
+    }).then(async ({ data, error }) => {
       if (!active) return
       if (error) throw new Error(await readableFunctionError(error, 'Deriv connection failed.'))
       if (data?.error) throw new Error(data.error)
