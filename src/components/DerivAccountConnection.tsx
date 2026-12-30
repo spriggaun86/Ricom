@@ -86,7 +86,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     void supabase.functions.invoke('deriv-oauth-config', { body: {} }).then(async ({ data, error }) => {
       if (!active) return
       if (error || data?.error || typeof data?.clientId !== 'string' || typeof data?.redirectUri !== 'string') {
-        setConfigError(data?.error || error?.message || 'Deriv authorization settings could not be loaded.')
+        setConfigError(data?.error || (error ? await readableFunctionError(error, 'Deriv authorization settings could not be loaded.') : 'Deriv authorization settings could not be loaded.'))
       } else {
         setConfigError('')
       }
