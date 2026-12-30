@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
     try { key = decodeKey(encryptionKey); } catch { /* reported below */ }
     if (key?.length !== 32) {
       console.error("Deriv token encryption key is not a Base64-encoded 32-byte key");
-      return reply({ error: "Replace the RICOM_DERIV_TOKEN_ENCRYPTION_KEY secret with a Base64-encoded 32-byte key." }, 503);
+      return reply({ error: "Deriv trading is temporarily unavailable. Please contact support." }, 503);
     }
 
     const userClient = createClient(supabaseUrl, anonKey, {
