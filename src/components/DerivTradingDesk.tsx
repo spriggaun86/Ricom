@@ -86,7 +86,6 @@ export default function DerivTradingDesk({ onConnect }: { onConnect: () => void 
     // A balance refresh is useful, but should not add another Deriv round trip
     // to the critical path of a successful purchase.
     later.current = window.setTimeout(() => { refresh().catch(() => {}) }, 5000)
-    }
   })
 
   return (
