@@ -4,7 +4,7 @@ import { STALE_AFTER_MS, isQuoteFresh, normalizeSymbols, parseTick, type MarketS
 type ContractItem = { contract_type: string; contract_category: string }
 const endpoint = 'wss://api.derivws.com/trading/v1/options/ws/public'
 
-export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
+export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshnessChange }: { onTicksChange?: (ticks: number[]) => void; onMarketChange?: (market: { symbol:string; name:string; decimals:number }) => void; onFreshnessChange?: (fresh: boolean) => void }) {
   const [symbols,setSymbols]=useState<MarketSymbol[]>([])
   const [symbol,setSymbol]=useState('1HZ100V')
   const [ticks,setTicks]=useState<Tick[]>([])
@@ -101,7 +101,7 @@ export default function MarketTimeline({ onTicksChange, onMarketChange, onFreshn
   const lastUpdate=current?.epoch?new Date(current.epoch*1000).toLocaleTimeString(): 'Waiting'
   const marketSymbols=symbols
   const selected=symbols.find(item=>item.symbol===symbol)
-  useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name})},[selected?.symbol,selected?.display_name,onMarketChange])
+  useEffect(()=>{if(selected)onMarketChange?.({symbol:selected.symbol,name:selected.display_name,decimals:selected.decimals})},[selected?.symbol,selected?.display_name,onMarketChange])
   const decimals=selected ? selected.decimals : 2
   const binaryContracts=contracts.filter(item=>item.contract_category==='callput'||['CALL','PUT','HIGHER','LOWER','DIGITMATCH','DIGITDIFF','DIGITOVER','DIGITUNDER','DIGITODD','DIGITEVEN'].includes(item.contract_type))
   const contractNames=[...new Set(binaryContracts.map(item=>item.contract_type))]
