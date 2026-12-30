@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Activity, Bot, CheckCircle2, ChevronDown, CircleDollarSign, Clock3, GitBranch, Info, Layers3, Play, Save, ShieldCheck, SlidersHorizontal, Workflow } from 'lucide-react'
+import { Activity, Bot, CircleDollarSign, GitBranch, Info, Layers3, Play, Save, ShieldCheck, SlidersHorizontal, Workflow } from 'lucide-react'
 import { getLastDigit } from '../lib/lastDigitAnalyzer'
 import './BotBuilder.css'
 
