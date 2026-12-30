@@ -13,7 +13,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Wire a client error reporter in here (for example Sentry) when one is adopted.
-    console.error('Ricom render error', error, info.componentStack)
+    console.error('Ricom encountered an unexpected rendering error.')
   }
 
   render() {
