@@ -341,11 +341,15 @@ export default function App() {
       return
     }
     if (!supabase || !session?.user) return
-    const { error } = await supabase.from('strategies').delete().eq('id', item.id).eq('user_id', session.user.id)
-    if (error) { setRunMessage(`Could not delete strategy: ${error.message}`); return }
-    setStrategies(current => current.filter(strategyItem => strategyItem.id !== item.id))
-    if (strategy.id === item.id) setStrategy(starter)
-    setRunMessage('Strategy deleted from your account.')
+    try {
+      const { error } = await supabase.from('strategies').delete().eq('id', item.id).eq('user_id', session.user.id)
+      if (error) { setRunMessage(`Could not delete strategy: ${error.message}`); return }
+      setStrategies(current => current.filter(strategyItem => strategyItem.id !== item.id))
+      if (strategy.id === item.id) setStrategy(starter)
+      setRunMessage('Strategy deleted from your account.')
+    } catch (error) {
+      setRunMessage(error instanceof Error ? `Could not delete strategy: ${error.message}` : 'Could not delete strategy. Check your connection and try again.')
+    }
   }
 
   const runSimulation = async () => {
@@ -540,7 +544,17 @@ export default function App() {
   const authTitle = { otp: 'Confirm your email', signup: 'Create your workspace', signin: 'Welcome back', reset: 'Reset your password', recovery: 'Choose a new password' }[authView]
   const authSubtitle = { otp: 'Enter the six-digit code we sent to your email address.', signup: 'Sign in to sync your saved strategy configurations.', signin: 'Sign in to sync your saved strategy configurations.', reset: 'Enter your email and we will send a link to set a new password.', recovery: 'Enter a new password for your Ricom account.' }[authView]
   const authSubmitLabel = { otp: 'Verify email', signup: 'Create account', signin: 'Sign in', reset: 'Send reset link', recovery: 'Update password' }[authView]
-  const signOut = async () => { const { error } = await supabase?.auth.signOut() || {}; if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }; setSession(null); setAuthOpen(false); setRunMessage('Signed out. Account data is no longer shown.') }
+  const signOut = async () => {
+    try {
+      const { error } = await supabase?.auth.signOut() || {}
+      if (error) { setRunMessage(`Could not sign out: ${error.message}`); return }
+      setSession(null)
+      setAuthOpen(false)
+      setRunMessage('Signed out. Account data is no longer shown.')
+    } catch (error) {
+      setRunMessage(error instanceof Error ? `Could not sign out: ${error.message}` : 'Could not sign out. Check your connection and try again.')
+    }
+  }
 
   const handleAssistantSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
