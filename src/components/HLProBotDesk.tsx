@@ -141,8 +141,9 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     Number.isFinite(Number(maxLoss)) && Number(maxLoss) > 0 && Number.isFinite(Number(barrierOffset)) && Number(barrierOffset) > 0 && Number(barrierOffset) <= 100
   const maxStake = status?.maxStake ?? 0
   const stakeAllowed = Number(stake) <= maxStake
+  const importedSymbolMatches = !importedBot || !/^[A-Za-z0-9_]+$/.test(importedBot.symbol) || importedBot.symbol === marketSymbol
   const canStart = hasProAccess && Boolean(demoAccount) && status?.tradingOn === true && feedFresh && ticks.length >= 2 &&
-    validSettings && stakeAllowed && !busy
+    validSettings && stakeAllowed && importedSymbolMatches && !busy
 
   const marketStats = useMemo(() => {
     const sample = ticks.filter(Number.isFinite).slice(-100)
@@ -247,7 +248,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
 
   const start = () => {
     if (!canStart) {
-      setMessage(!hasProAccess ? 'An active Pro plan or administrator access is required.' : !demoAccount ? 'No Deriv demo account found. Connect a demo account in Settings.' : !feedFresh ? 'Waiting for a fresh Deriv tick feed.' : !stakeAllowed ? 'Stake is above Ricom’s server-enforced maximum of ' + maxStake + '.' : 'Check the bot settings and Deriv trading availability.')
+      setMessage(!hasProAccess ? 'An active Pro plan or administrator access is required.' : !demoAccount ? 'No Deriv demo account found. Connect a demo account in Settings.' : !feedFresh ? 'Waiting for a fresh Deriv tick feed.' : !stakeAllowed ? 'Stake is above Ricom’s server-enforced maximum of ' + maxStake + '.' : !importedSymbolMatches ? 'Imported bot market ' + importedBot?.symbol + ' does not match the selected feed ' + marketSymbol + '. Switch to the imported market before starting.' : 'Check the bot settings and Deriv trading availability.')
       return
     }
     runActive.current = true
