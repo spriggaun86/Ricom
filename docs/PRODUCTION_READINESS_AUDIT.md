@@ -334,3 +334,18 @@ The Cloudflare Workers Builds check associated with main commit `466ea78b056feb7
 3. Complete a hosted OAuth smoke test while keeping the scope at `account_manage`.
 4. Design and test a demo-only authenticated account session and broker-authoritative risk gateway before considering any trade permission.
 5. Keep live execution, customer deposits and checkout disabled.
+
+
+## Admin research lab prototype — 14 December 2026
+
+A separate owner-only Admin Research Lab prototype is available on branch `feat/admin-research-lab`.
+
+- It compares three moving-average parameter profiles over one deterministic synthetic price series.
+- Every profile uses the same price path, entry/exit horizon convention and directional outcome rule. There is no admin-specific payout, fill quality, hidden signal or customer outcome manipulation.
+- It is read-only and local to the browser session: it does not call Supabase, Deriv, broker order endpoints, wallets or payment services.
+- Navigation and render are both gated by the existing `is_ricom_admin()` result.
+- The UI carries an explicit experimental / not-for-production warning and states that its synthetic follow-through is not live-market accuracy or a profitability estimate.
+- The session log is deliberately labelled as local and non-tamper-proof. A production audit trail still requires a reviewed server-side append-only audit table and authenticated RPCs; do not imply that this prototype provides one.
+- The existing risk gate remains universal and live execution remains hard-blocked. Admin status does not bypass stake, loss, freshness or emergency-stop controls.
+
+The prototype has pure helper functions and regression tests for deterministic input generation, cohort evaluation and malformed input rejection. It is a research UI only; do not use its output to make customer-facing performance claims.
