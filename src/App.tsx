@@ -643,7 +643,7 @@ export default function App() {
               </section>
             </section>
           ) : activeTab === 'Live trading' && hasProAccess ? (
-            <section className="billing-page"><DerivTradingDesk /></section>
+            <section className="billing-page"><DerivTradingDesk onConnect={() => setActiveTab('Settings')} /></section>
           ) : activeTab === 'Admin console' ? (
             <AdminConsole
               onUseSuggestion={(value) => {
