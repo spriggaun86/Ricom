@@ -113,43 +113,43 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     if (!demoAccount || inFlight.current) return
     inFlight.current = true
     setBusy(true)
-    const opposite: Direction = direction === 'CALL' ? 'PUT' : 'CALL'
-    const order = { accountId: demoAccount.id, symbol: marketSymbol, stake: Number(stake), duration: Number(duration), durationUnit: 't' as const, barrierOffset: Number(barrierOffset) }
+    const order = {
+      accountId: demoAccount.id,
+      symbol: marketSymbol,
+      stake: Number(stake),
+      duration: Number(duration),
+      durationUnit: 't' as const,
+      barrier: '+' + String(Number(barrierOffset)),
+    }
     try {
-      addLog('signal', directionLabel(direction) + ' confirmed. HL Pro XML requests a Higher + Lower pair; Ricom limits this to one pair per directional streak.')
-      const [primaryQuote, hedgeQuote] = await Promise.all([
-        derivCall<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType: direction }),
-        derivCall<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType: opposite }),
-      ])
-      for (const quote of [primaryQuote, hedgeQuote]) {
-        if (!(quote.price > 0) || !(quote.payout > quote.price)) throw new Error('Deriv returned an invalid paired contract quote.')
-      }
-      if (!runActive.current) { addLog('info', 'Stop requested before purchase; both quotes were discarded.'); return }
-      const firstRequestId = crypto.randomUUID()
-      await derivCall({ action: 'buy', ...order, contractType: direction, requestId: firstRequestId, minPayout: primaryQuote.payout * 0.98 })
+      addLog('signal', directionLabel(direction) + ' confirmed by consecutive live tick changes. One directional contract only; opposing entries are intentionally disabled.')
+      const quote = await derivCall<{ payout: number; price: number; currency: string }>({ action: 'quote', ...order, contractType: direction })
+      if (!(quote.price > 0) || !(quote.payout > quote.price)) throw new Error('Deriv returned an invalid contract quote.')
+      if (!runActive.current) { addLog('info', 'Stop requested before purchase; the quote was discarded.'); return }
+      const requestId = crypto.randomUUID()
+      await derivCall({
+        action: 'buy', ...order, contractType: direction, requestId,
+        minPayout: quote.payout * 0.98,
+        automated: true,
+        maxTrades: Number(maxTrades),
+        dailyLoss: Number(maxLoss),
+        maxLossStreak: 2,
+      })
       setSessionTrades(value => value + 1)
-      addLog('order', 'First demo contract confirmed: ' + directionLabel(direction) + ' · ' + primaryQuote.price.toFixed(2) + ' ' + primaryQuote.currency)
-      if (!runActive.current) {
-        stop('Stop requested after the first contract. The paired entry is partial; check Deriv contract history before restarting.')
-        return
-      }
-      const secondRequestId = crypto.randomUUID()
-      await derivCall({ action: 'buy', ...order, contractType: opposite, requestId: secondRequestId, minPayout: hedgeQuote.payout * 0.98 })
-      setSessionTrades(value => value + 1)
-      setLastSignal(directionLabel(direction) + ' + ' + directionLabel(opposite))
-      setMessage('Both demo contracts purchased. Waiting for Deriv settlement.')
-      addLog('order', 'Second demo contract confirmed: ' + directionLabel(opposite) + ' · ' + hedgeQuote.price.toFixed(2) + ' ' + hedgeQuote.currency)
+      setLastSignal(directionLabel(direction))
+      setMessage('Demo contract purchased. Waiting for Deriv settlement.')
+      addLog('order', 'DEMO ' + directionLabel(direction) + ' · ' + quote.price.toFixed(2) + ' ' + quote.currency + ' stake · barrier +' + barrierOffset + ' · payout quote ' + quote.payout.toFixed(2) + ' ' + quote.currency)
       void refresh().catch(() => {})
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Demo order failed.'
       setMessage(reason)
       addLog('error', reason)
-      stop('Automation paused after an incomplete or failed Deriv response. Reconcile contract history before restarting.')
+      stop('Automation paused after a Deriv response error. Review contract history before restarting.')
     } finally {
       inFlight.current = false
       setBusy(false)
     }
-  }, [addLog, demoAccount, duration, marketSymbol, refresh, stake, stop])
+  }, [addLog, barrierOffset, demoAccount, duration, marketSymbol, maxLoss, maxTrades, refresh, stake, stop])
 
   useEffect(() => {
     if (running && (!hasProAccess || !feedFresh || !status?.tradingOn || !demoAccount)) {
@@ -178,7 +178,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
       return
     }
     if (tradedThisStreak.current || inFlight.current) return
-    if (sessionTrades >= Number(maxTrades) * 2) { stop('Session contract limit reached. Automation stopped.'); return }
+    if (sessionTrades >= Number(maxTrades)) { stop('Session contract limit reached. Automation stopped.'); return }
     if (sessionPnl <= -Math.abs(Number(maxLoss))) { stop('Session loss limit reached. Automation stopped.'); return }
     if (Number(stake) > maxStake) { stop('Stake exceeds the server-enforced maximum. Automation stopped.'); return }
     tradedThisStreak.current = true
@@ -222,18 +222,18 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
             <label>CONTRACT DURATION <div className="hlpro-input"><input type="number" min="1" max="60" step="1" value={duration} onChange={e => setDuration(e.target.value)}/><span>ticks</span></div></label>
             <label>REQUIRED CONFIRMATION <div className="hlpro-input"><input type="number" min="1" max="10" step="1" value={confirmations} onChange={e => setConfirmations(e.target.value)}/><span>ticks</span></div></label>
             <label>PAIR BARRIER OFFSET <div className="hlpro-input"><span>+</span><input type="number" min="0.01" max="100" step="0.01" value={barrierOffset} onChange={e => setBarrierOffset(e.target.value)}/></div></label>
-            <label>MAX PAIRED ENTRIES / SESSION <div className="hlpro-input"><input type="number" min="1" max="20" step="1" value={maxTrades} onChange={e => setMaxTrades(e.target.value)}/><span>orders</span></div></label>
+            <label>MAX CONTRACTS / SESSION <div className="hlpro-input"><input type="number" min="1" max="20" step="1" value={maxTrades} onChange={e => setMaxTrades(e.target.value)}/><span>orders</span></div></label>
             <label>SESSION LOSS STOP <div className="hlpro-input"><span>{demoAccount?.currency || 'USD'}</span><input type="number" min="0.01" step="0.01" value={maxLoss} onChange={e => setMaxLoss(e.target.value)}/></div></label>
           </div>
-          <div className="hlpro-risk"><ShieldCheck size={16}/><p>Demo-only automation. The server checks account access, per-contract maximum stake and daily exposure. Your session loss stop is a browser-side stop, not a server guarantee. Paired entries can lose money; no profit is guaranteed.</p></div>
+          <div className="hlpro-risk"><ShieldCheck size={16}/><p>Demo-only automation. The server enforces account access, maximum stake, daily trade count, daily loss exposure, one open automated contract and a two-loss stop. The session loss stop is an additional browser-side limit. No profit is guaranteed.</p></div>
           <div className="hlpro-actions"><button type="button" className="hlpro-start" disabled={running || busy || !validSettings} onClick={start}><Play size={16}/>{running ? 'RUNNING' : 'START DEMO BOT'}</button><button type="button" className="hlpro-stop" disabled={!running && !busy} onClick={() => stop('Bot stopped manually.')}><CircleStop size={16}/> STOP</button></div>
-          <small className="hlpro-footnote">The bot runs only while this page is open. The original XML buys both Higher and Lower; Ricom caps this at one pair per confirmed streak. Live-money automation is disabled.</small>
+          <small className="hlpro-footnote">The bot runs only while this page is open. The XML requests both Higher and Lower, but Ricom uses one directional contract per confirmed streak. The server also enforces one open automated contract at a time. Live-money automation is disabled.</small>
         </div>
         <aside className="hlpro-monitor">
           <div className="hlpro-section-title"><span>02 / LIVE SIGNAL MONITOR</span><small>{marketName}</small></div>
           <div className="hlpro-signal"><span>CURRENT SIGNAL</span><strong>{lastSignal}</strong><small>{streak.count} consecutive {streak.direction} tick changes · {marketStats.sample} tick sample</small></div>
           <div className="hlpro-stats"><div><span><TrendingUp size={14}/> RISING TICKS</span><strong>{marketStats.up}</strong><small>{upPct.toFixed(1)}% of changes</small></div><div><span><TrendingDown size={14}/> FALLING TICKS</span><strong>{marketStats.down}</strong><small>{downPct.toFixed(1)}% of changes</small></div></div>
-          <div className="hlpro-market-readout"><div><span>LAST QUOTE</span><strong>{latest === null ? '—' : latest.toFixed(5)}</strong></div><div><span>FLAT TICKS</span><strong>{marketStats.flat}</strong></div><div><span>SESSION CONTRACTS</span><strong>{sessionTrades} / {Number(maxTrades) * 2}</strong></div><div><span>DAILY EXPOSURE CAP</span><strong>{status?.maxDailyLoss ?? '—'} {demoAccount?.currency || ''}</strong></div><div><span>SETTLED DEMO P/L</span><strong className={sessionPnl >= 0 ? 'hlpro-live' : 'hlpro-warn'}>{sessionPnl.toFixed(2)} {demoAccount?.currency || ''}</strong></div></div>
+          <div className="hlpro-market-readout"><div><span>LAST QUOTE</span><strong>{latest === null ? '—' : latest.toFixed(5)}</strong></div><div><span>FLAT TICKS</span><strong>{marketStats.flat}</strong></div><div><span>SESSION CONTRACTS</span><strong>{sessionTrades} / {maxTrades}</strong></div><div><span>DAILY EXPOSURE CAP</span><strong>{status?.maxDailyLoss ?? '—'} {demoAccount?.currency || ''}</strong></div><div><span>SETTLED DEMO P/L</span><strong className={sessionPnl >= 0 ? 'hlpro-live' : 'hlpro-warn'}>{sessionPnl.toFixed(2)} {demoAccount?.currency || ''}</strong></div></div>
         </aside>
       </div>
       <section className="hlpro-journal"><div className="hlpro-section-title"><span>03 / EXECUTION JOURNAL</span><small>DERIV RESPONSE LOG</small></div>{journal.length ? journal.map(item => <div className={'hlpro-log ' + item.kind} key={item.id}><time>{item.time}</time><span>{item.kind.toUpperCase()}</span><p>{item.message}</p></div>) : <div className="hlpro-empty"><Activity size={18}/> Waiting for bot activity. Start the demo bot to see live analysis and execution events.</div>}</section>
