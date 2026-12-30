@@ -138,9 +138,9 @@ Deno.serve(async (req: Request) => {
     const encrypted = await encryptDerivToken(tokenPayload.access_token, user.id, encryptionKeyBytes);
     const expiresAt = new Date(Date.now() + tokenPayload.expires_in * 1000).toISOString();
 
-    // Initial OAuth asks for account_manage only. Deriv requires the broader
-    // trade scope to list Options accounts or issue authenticated WebSocket OTPs,
-    // so do not call those endpoints or request trade permission at this stage.
+    // The frontend requests the trade scope. This endpoint stores the resulting
+    // customer token encrypted; deriv-oauth-status and deriv-trade decrypt it only
+    // server-side and only for the authenticated Ricom user.
     const accounts: Record<string, unknown>[] = [];
     const accountsCheckedAt: string | null = null;
     const accountsAvailable = false;
@@ -167,11 +167,11 @@ Deno.serve(async (req: Request) => {
       accounts,
       accountsAvailable,
       accountListingEnabled: false,
-      tradeScopeRequested: false,
+      tradeScopeRequested: true,
       accountsLastCheckedAt: accountsCheckedAt,
       message: accountsAvailable
         ? "Deriv account connected securely. Trading remains disabled until demo execution and risk controls are verified."
-        : "Deriv authorization is stored securely. Account listing and authenticated WebSocket access are withheld until Ricom's demo execution controls are approved.",
+        : "Deriv authorization is stored securely. Ricom will now verify your own Deriv accounts; reconnect if you did not approve trade permission.",
       tradingEnabled: false,
     }, headers);
   } catch (error) {
