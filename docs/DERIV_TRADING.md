@@ -12,7 +12,7 @@ Not yet tested against Deriv: response fields must be confirmed on demo before g
 - `DERIV_MAX_STAKE` (default 1), `DERIV_MAX_DAILY_LOSS` (default 5, UTC day, per mode).
 
 ## Order
-1. Apply `20261230060000_deriv_trading.sql` only (no blind `db push`; see MIGRATION_HISTORY_RECONCILIATION.md).
+1. Apply `20261230052700_deriv_trading.sql` only (no blind `db push`; see MIGRATION_HISTORY_RECONCILIATION.md).
 2. Deploy `deriv-trade` with JWT verification on.
 3. Demo: quote, buy, win and loss settle, limit blocks, balance matches Deriv.
 4. Only then set `DERIV_LIVE_ENABLED=true`.
