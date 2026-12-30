@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, Bot, Send, Sparkles,
   Check, ChevronDown, ChevronRight, CircleHelp, Code2,
-  Crosshair, CreditCard, Download, FlaskConical, LayoutDashboard, LogOut, Menu, Play, Smartphone,
+  Crosshair, CreditCard, Download, FlaskConical, LayoutDashboard, Link2, LogOut, Menu, Play, Smartphone,
   Plus, Radio, Settings2, ShieldCheck, SlidersHorizontal, Trash2,
   TrendingUp, X, Zap, Square
 } from 'lucide-react'
