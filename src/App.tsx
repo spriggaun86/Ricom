@@ -609,7 +609,7 @@ export default function App() {
         body: { message, history, context },
       })
       if (error || data?.error) {
-        setAssistantMessages(current => [...current, { role: 'assistant', content: data?.error || error?.message || 'Spriggo AI could not respond. Try again.' }])
+        setAssistantMessages(current => [...current, { role: 'assistant', content: 'Spriggo AI is temporarily unavailable. Please try again.' }])
       } else if (typeof data?.answer === 'string' && data.answer.trim()) {
         setAssistantMessages(current => [...current, { role: 'assistant', content: data.answer.trim() }])
       } else {
