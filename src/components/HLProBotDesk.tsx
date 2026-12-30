@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import './HLProBotDesk.css'
 
 type Account = { id: string; mode: 'demo' | 'real'; currency: string; balance: number }
-type Trade = { id: string; mode: string; symbol: string; contract_type: string; stake: number; status: string; profit: number | null; note: string | null }
+type Trade = { id: string; mode: string; symbol: string; contract_type: string; stake: number; status: string; profit: number | null; note: string | null; created_at?: string }
 type BrokerStatus = { accounts: Account[]; trades: Trade[]; tradingOn: boolean; liveOn: boolean; maxStake: number; maxDailyLoss: number }
 type Direction = 'CALL' | 'PUT'
 type JournalItem = { id: string; time: string; kind: 'info' | 'signal' | 'order' | 'error'; message: string }
@@ -26,7 +26,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
   const [stake, setStake] = useState('0.35')
   const [barrierOffset, setBarrierOffset] = useState('1')
   const [duration, setDuration] = useState('5')
-  const [confirmations, setConfirmations] = useState('2')
+  const [confirmations, setConfirmations] = useState('1')
   const [maxTrades, setMaxTrades] = useState('5')
   const [maxLoss, setMaxLoss] = useState('3')
   const [running, setRunning] = useState(false)
@@ -40,7 +40,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
   const processedTick = useRef<number>(0)
   const lastObservedDirection = useRef<'up' | 'down' | 'flat'>('flat')
   const lastStreakCount = useRef(0)
-  const baselinePnl = useRef(0)
+  const sessionStartedAt = useRef<string | null>(null)
   const inFlight = useRef(false)
   const runActive = useRef(false)
   const tradedThisStreak = useRef(false)
@@ -54,8 +54,8 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     const next = await derivCall<BrokerStatus>({ action: 'status' })
     if (!mounted.current) return
     setStatus(next)
-    const settled = (next.trades || []).filter(t => t.mode === 'demo' && t.status === 'settled')
-    setSessionPnl(settled.reduce((sum, trade) => sum + Number(trade.profit || 0), 0) - baselinePnl.current)
+    const settled = (next.trades || []).filter(t => t.mode === 'demo' && t.status === 'settled' && sessionStartedAt.current && t.created_at && t.created_at >= sessionStartedAt.current)
+    setSessionPnl(settled.reduce((sum, trade) => sum + Number(trade.profit || 0), 0))
   }, [])
 
   useEffect(() => {
@@ -195,7 +195,7 @@ export default function HLProBotDesk({ ticks, tickRevision, marketName, marketSy
     lastObservedDirection.current = 'flat'
     lastStreakCount.current = 0
     tradedThisStreak.current = false
-    baselinePnl.current = (status?.trades || []).filter(t => t.mode === 'demo' && t.status === 'settled').reduce((sum, trade) => sum + Number(trade.profit || 0), 0)
+    sessionStartedAt.current = new Date().toISOString()
     setSessionTrades(0)
     setSessionPnl(0)
     setLastSignal('SCANNING')
