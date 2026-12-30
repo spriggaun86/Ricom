@@ -34,7 +34,8 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-      return json({ error: "Deriv connection is not configured by the administrator yet." }, headers, 503);
+      console.error("Deriv OAuth server configuration is incomplete");
+      return json({ error: "Deriv connection is temporarily unavailable. Please try again later." }, headers, 503);
     }
 
     const authClient = createClient(supabaseUrl, anonKey, {
