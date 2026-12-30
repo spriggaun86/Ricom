@@ -144,7 +144,7 @@ export default function DerivAccountConnection({ userId }: { userId: string | nu
     try {
       const { data: config, error: configFetchError } = await supabase.functions.invoke('deriv-oauth-config', { body: {} })
       if (configFetchError || config?.error || typeof config?.clientId !== 'string' || typeof config?.redirectUri !== 'string') {
-        throw new Error(config?.error || (configFetchError ? await readableFunctionError(configFetchError, configError || 'Deriv authorization settings could not be loaded.') : configError) || 'Deriv authorization settings could not be loaded.')
+        throw new Error('Deriv authorization is temporarily unavailable. Please try again later.')
       }
       const authorizationUrl = await beginDerivOAuth({
         clientId: config.clientId,
