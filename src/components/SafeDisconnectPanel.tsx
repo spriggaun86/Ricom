@@ -44,7 +44,7 @@ export default function SafeDisconnectPanel({
         .maybeSingle()
       if (readError) {
         // Fail closed: if the server state cannot be confirmed, do not leave a previously active state unblocked.
-        setError(`Could not confirm protection status: ${readError.message}. New paper entries remain blocked.`)
+        setError('Could not confirm account protection status. New paper entries remain blocked until the connection is restored.')
         onBlockedChange(true)
         return
       }
@@ -135,7 +135,7 @@ export default function SafeDisconnectPanel({
           p_max_open_positions: 1,
           p_heartbeat_interval_seconds: 15,
         })
-        if (startError) setError(startError.message)
+        if (startError) setError('Could not start account protection. Please try again.')
       } else {
         const fn = action === 'pause' ? 'ricom_protection_pause' : action === 'resume' ? 'ricom_protection_resume' : 'ricom_protection_stop'
         const args = action === 'pause'
