@@ -435,7 +435,7 @@ export default function App() {
     }
     setTests(current => [record, ...current])
     setSessionTestCount(count => count + 1)
-    setRunMessage(`${evaluation.signal ? 'Rule active' : 'No current rule signal'}: ${evaluation.summary}. Historical follow-through: ${evaluation.favorableSignals}/${evaluation.resolvedSignals} resolved signals (${evaluation.percent}%) moved in the selected direction after ${strategy.duration} candles. No orders were placed.`)
+    setRunMessage(`${evaluation.signal ? 'Current signal active' : evaluation.evaluatedSignals > 0 ? `No current signal; ${evaluation.evaluatedSignals} historical trigger${evaluation.evaluatedSignals === 1 ? '' : 's'} found in this sample` : 'No matching trigger in this sample'}: ${evaluation.summary}. Historical follow-through: ${evaluation.favorableSignals}/${evaluation.resolvedSignals} resolved signals (${evaluation.percent}%) moved in the selected direction after ${strategy.duration} candles. This is a one-time rule test, not a live scanner; no orders were placed.`)
     setRunning(false)
   }
 
