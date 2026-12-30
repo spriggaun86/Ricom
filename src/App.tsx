@@ -567,13 +567,14 @@ export default function App() {
       setAssistantOpen(true)
       return
     }
-    const prices = (runMode === 'live' ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
+    const assistantUsesLiveFeed = runMode === 'live' || activeTab === 'Digit Intelligence'
+    const prices = (assistantUsesLiveFeed ? marketTicks : tickSequence.split(/[，,\\s]+/).filter(Boolean).map(Number))
       .filter(value => Number.isFinite(value) && value > 0).slice(-120)
     const context = {
-      mode: runMode,
-      market: runMode === 'live' ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
-      marketSymbol: runMode === 'live' ? selectedMarket.symbol : 'SAMPLE',
-      marketDataStatus: runMode === 'live'
+      mode: assistantUsesLiveFeed ? 'live' : 'demo',
+      market: assistantUsesLiveFeed ? selectedMarket.name + ' (' + selectedMarket.symbol + ')' : 'Synthetic demo sequence',
+      marketSymbol: assistantUsesLiveFeed ? selectedMarket.symbol : 'SAMPLE',
+      marketDataStatus: assistantUsesLiveFeed
         ? (quoteFresh
           ? 'Deriv public market feed selected; fresh live ticks are arriving, but this request does not include an independently verified quote timestamp.'
           : 'Deriv public market feed selected, but it is currently disconnected or stale; the observations below may be out of date.')
